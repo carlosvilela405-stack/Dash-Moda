@@ -2,91 +2,95 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<script>if(/^#(semana|armario|agenda|paradas)$/.test(location.hash))location.replace('app.html'+location.hash)</script>
-<title>Dash Moda: seus looks da semana, pelo clima e pela agenda</title>
-<meta name="claude:search" content="Página de vendas do Dash Moda, app em português que monta looks da semana com as roupas que a pessoa já tem. O visitante muda temperatura, compromisso e chuva e vê o look trocar em uma arara de roupas, em vinho e rosa. Também chamado de guarda-roupa virtual, closet digital ou planejador de looks.">
+<script>if(/^#(semana|combinar|armario|agenda|paradas)$/.test(location.hash))location.replace('app.html'+location.hash)</script>
+<title>Dash Moda: looks novos com as roupas que você já tem</title>
+<meta name="claude:search" content="Página de vendas do Dash Moda, app em português que monta looks com as roupas que a pessoa já tem. O visitante muda temperatura, compromisso e chuva e vê o look trocar, passa pelos sete dias da semana e compara uma foto com o recorte. Visual de campanha de moda, com fotos reais em fundos de cor cheia. Também chamado de guarda-roupa virtual, closet digital ou planejador de looks.">
 <meta name="description" content="Fotografe suas roupas e receba looks prontos para sete dias, escolhidos pela previsão do tempo e pelos seus compromissos. Funciona no navegador, sem cadastro.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#f6cfda">
+<meta name="theme-color" content="#dda661">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="pt_BR">
-<meta property="og:title" content="Dash Moda: abra o armário já sabendo o que vestir">
-<meta property="og:description" content="Looks prontos para sete dias, com as roupas que você já tem, pelo clima e pela sua agenda.">
+<meta property="og:title" content="Dash Moda: looks novos com as roupas que você já tem">
+<meta property="og:description" content="Fotografe suas roupas e receba um look para cada dia, pelo clima e pela sua agenda.">
 <meta property="og:image" content="https://carlosvilela405-stack.github.io/Dash-Moda/img/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="img/icon-180.png">
-<link rel="stylesheet" href="css/fonts.css?v=2">
-<link rel="stylesheet" href="css/site.css?v=2">
+<link rel="stylesheet" href="css/fonts.css?v=5">
+<link rel="preload" as="image" href="img/fotos/abertura.webp">
+<link rel="stylesheet" href="css/look.css?v=5">
+<link rel="stylesheet" href="css/site.css?v=5">
 </head>
 <body>
 <a class="skip" href="#conteudo">Pular para o conteúdo</a>
-<header id="nav"><div class="wrap">
-  <a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 14v-2c0-2 3.5-2.3 3.5-5S13 3.5 12.500 7M16 14 3 24.5h26Z"/></svg>Dash Moda</a>
-  <nav aria-label="Seções"><a href="#sete-dias">Sete dias</a><a href="#paradas-no-armario">Peças paradas</a><a href="#perguntas">Perguntas</a></nav>
+<header id="nav">
+  <nav aria-label="Seções"><a href="#monte">Monte um look</a><a href="#sete-dias">Semana</a><a href="#fotos">Fotos</a><a href="#perguntas">Perguntas</a></nav>
+  <a class="brand" href="index.html" aria-label="Dash Moda, página inicial">dash moda</a>
   <a class="btn" href="app.html">Abrir o app</a>
-</div></header>
-
+</header>
 <main id="conteudo">
-<section class="hero" id="hero">
-  <div class="rain" aria-hidden="true"></div>
-  <div class="wrap copy">
-    <h1>Abra o armário já sabendo o que vestir</h1>
-    <p>O Dash Moda guarda as fotos das suas roupas e monta o look de cada dia pelo clima e pela sua agenda.</p>
-    <div class="cta"><a class="btn big" href="app.html">Experimentar grátis</a><span>No navegador, sem cadastro</span></div>
-  </div>
-  <div class="stage" id="stage" aria-hidden="true"></div>
-  <form class="floor" id="demo" aria-label="Demonstração: mude o dia e veja o look">
-    <div class="wrap">
+<section class="hero">
+  <div class="copy"><h1 aria-label="Looks novos com as roupas que você já tem"><span aria-hidden="true" style="--i:0"><i>Looks novos</i></span><span aria-hidden="true" style="--i:1"><i>com as roupas</i></span><span aria-hidden="true" style="--i:2"><i>que você já tem</i></span></h1>
+    <p>Fotografe suas peças. O Dash Moda monta um look para cada dia, pelo clima e pela sua agenda.</p>
+    <div class="cta"><a class="btn big" href="app.html">Experimentar grátis</a><span>No navegador, sem cadastro</span></div></div>
+  <figure><img src="img/fotos/abertura.webp" width="1300" height="1690" alt="Mulher sorrindo com vestido vermelho florido e cinto, em fundo mostarda" fetchpriority="high"></figure>
+</section>
+
+<section class="try" id="monte">
+  <div><h2>Mude o dia. O look muda junto.</h2>
+    <form id="demo">
       <label class="temp" for="t"><span>Máxima do dia <output id="t-o" for="t">24°</output></span><input id="t" type="range" min="8" max="36" value="24"></label>
-      <fieldset class="seg"><legend>Compromisso</legend><div>
-        <label><input type="radio" name="oc" value="trabalho" checked><span>Trabalho</span></label><label><input type="radio" name="oc" value="festa"><span>Festa</span></label><label><input type="radio" name="oc" value="casual"><span>Casual</span></label><label><input type="radio" name="oc" value="esporte"><span>Esporte</span></label></div></fieldset>
-      <label class="switch"><input type="checkbox" id="wet"><i></i><span>Vai chover</span></label>
+      <fieldset><legend>Compromisso</legend><div class="seg"><label><input type="radio" name="oc" value="trabalho" checked><span>Trabalho</span></label><label><input type="radio" name="oc" value="festa"><span>Festa</span></label><label><input type="radio" name="oc" value="casual"><span>Casual</span></label><label><input type="radio" name="oc" value="esporte"><span>Esporte</span></label></div></fieldset>
+      <label class="sw"><input type="checkbox" id="wet"><span>Vai chover</span></label>
       <p id="result" role="status" aria-live="polite"></p>
-    </div>
-  </form>
+    </form></div>
+  <div id="stage" aria-hidden="true"></div>
 </section>
 
 <section class="week" id="sete-dias"><div class="pin">
-  <div class="wrap head"><h2>A semana inteira pendurada antes de segunda chegar</h2><p>Cada dia recebe um look para o compromisso mais exigente, com o peso certo para a temperatura e sem repetir a mesma roupa toda hora.</p></div>
-  <div class="track" id="track" tabindex="0" role="group" aria-label="Exemplo de sete dias de looks"></div>
+  <div class="head"><h2>Sua semana já resolvida</h2><p>Um look por dia, com o peso certo para a temperatura e sem repetir a mesma roupa toda hora.</p></div>
+  <div class="track" id="track" role="group" aria-label="Exemplo de sete dias de looks"></div>
 </div></section>
 
-<section class="idle" id="paradas-no-armario"><div class="wrap">
-  <div class="head"><h2>Aquela peça esquecida volta a sair de casa</h2><p>O app conta há quantos dias cada roupa está parada e encontra um dia da semana em que ela funciona. Escolha uma:</p></div>
+<section class="occ" aria-label="Ocasiões">
+  <figure><img src="img/fotos/trabalho.webp" width="900" height="1350" loading="lazy" alt="Mulher de blazer xadrez e bolsa vinho na rua"><figcaption><b class="big-t">Trabalho</b><span>Reunião na agenda? O look já sai pronto para ela.</span></figcaption></figure>
+  <figure><img src="img/fotos/festa.webp" width="900" height="1080" loading="lazy" alt="Mulher girando com vestido longo vermelho"><figcaption><b class="big-t">Festa</b><span>As peças especiais entram quando a noite pede.</span></figcaption></figure>
+  <figure><img src="img/fotos/casual.webp" width="900" height="1250" loading="lazy" alt="Mulher de conjunto amarelo e botas brancas"><figcaption><b class="big-t">Casual</b><span>Conforto para os dias de agenda livre.</span></figcaption></figure>
+</section>
+
+<section class="photo" id="fotos">
+  <div><h2>Da foto para a vitrine</h2><p>Fotografe a peça na cama ou no chão, com boa luz. O app recorta a roupa no seu próprio aparelho e coloca no armário, pronta para combinar.</p><small>Arraste para comparar. Foto de exemplo tratada; o resultado depende da sua foto.</small></div>
+  <div class="cmp" id="cmp"><img class="cutd" src="img/fotos/depois.webp" alt="Vestido de folhas já recortado" loading="lazy"><img class="orig" src="img/fotos/antes.webp" alt="O mesmo vestido fotografado no chão de casa" loading="lazy"><i></i><input type="range" min="0" max="100" value="50" aria-label="Comparar a foto original com o recorte"></div>
+</section>
+
+<section class="idle" id="paradas-no-armario">
+  <h2>Aquela peça esquecida volta a sair</h2><p>O app mostra há quantos dias cada roupa está parada e sugere com o que usar. Escolha uma:</p>
   <div class="rescue"><div class="tags" id="tags" role="group" aria-label="Peças paradas de exemplo"></div><div class="answer" id="answer" role="status" aria-live="polite"></div></div>
-</div></section>
+</section>
 
-<section class="start"><div class="wrap">
-  <h2>Três passos e o armário trabalha por você</h2>
-  <div class="cols">
-    <ol>
-      <li><h3>Fotografe suas roupas</h3><p>Envie várias fotos de uma vez. O app sugere a cor e você confirma o tipo de cada peça.</p></li>
-      <li><h3>Informe a cidade e a agenda</h3><p>A previsão chega sozinha. Os compromissos podem vir do Google Agenda, Apple ou Outlook, por arquivo .ics.</p></li>
-      <li><h3>Vista, troque ou fixe</h3><p>Não gostou de uma peça? Toque nela e escolha outra. Marque o que usou e o app aprende o que está parado.</p></li>
-    </ol>
-    <figure><img class="desk" src="img/app-desktop.webp" width="1280" height="860" alt="Tela da semana no Dash Moda, com o look de hoje em destaque e os próximos dias na arara" loading="lazy"><img class="phone" src="img/app-celular.webp" width="390" height="800" alt="A mesma tela no celular" loading="lazy"></figure>
-  </div>
-</div></section>
+<section class="start">
+  <div><h2>Do cabide ao look</h2><ol>
+    <li><b class="big-t">1</b><h3>Fotografe suas roupas</h3><p>Envie várias fotos de uma vez. O app sugere a cor e você confirma o tipo de cada peça.</p></li>
+    <li><b class="big-t">2</b><h3>Informe a cidade e a agenda</h3><p>A previsão chega sozinha. Os compromissos podem vir do Google Agenda, Apple ou Outlook, por arquivo .ics.</p></li>
+    <li><b class="big-t">3</b><h3>Receba looks e combinações</h3><p>Troque a peça que quiser, salve suas favoritas e marque o que usou para ver o que está parado.</p></li></ol></div>
+  <img src="img/app-celular.webp" width="390" height="800" alt="Tela de hoje do Dash Moda no celular, com o look do dia" loading="lazy">
+</section>
 
-<section class="faq" id="perguntas"><div class="wrap">
-  <h2>Perguntas frequentes</h2>
-  <div>
+<section class="faq" id="perguntas"><h2>Perguntas frequentes</h2><div>
     <details open><summary>Preciso comprar roupa nova?</summary><p>Não. Os looks usam somente as peças que você cadastrou. Com algumas partes de cima, de baixo e calçados já dá para começar.</p></details>
     <details><summary>Minhas fotos vão para a internet?</summary><p>Não. As fotos e a agenda ficam guardadas no navegador do seu aparelho. Só a cidade é enviada, ao serviço de previsão do tempo.</p></details>
     <details><summary>Funciona no celular?</summary><p>Sim. Abra pelo navegador e, se quiser, adicione à tela inicial para usar como aplicativo.</p></details>
     <details><summary>E sem internet?</summary><p>Depois do primeiro acesso, seu armário e seus looks abrem sem conexão. A previsão atualiza quando a internet voltar.</p></details>
     <details><summary>Posso usar em dois aparelhos?</summary><p>Cada aparelho tem o próprio armário. Para levar tudo de um para outro, baixe a cópia em Armário e restaure no segundo. Não há sincronização automática.</p></details>
-  </div>
 </div></section>
 
-<section class="close" id="comecar"><div class="wrap">
-  <div><h2>Comece pelo look de amanhã</h2><p id="offer">O app abre com roupas de exemplo. Quando quiser, troque pelas suas.</p></div>
-  <div class="cta" id="buy"><a class="btn big" href="app.html">Experimentar grátis</a></div>
-</div></section>
+<section class="close" id="comecar">
+  <div><h2>Comece pelo look de amanhã</h2><p id="offer">O app abre com roupas de exemplo. Quando quiser, troque pelas suas.</p><div class="cta" id="buy"><a class="btn big" href="app.html">Experimentar grátis</a></div></div>
+  <img src="img/fotos/final.webp" width="1500" height="2250" alt="Mulher de calça listrada larga e bolsa vermelha em fundo verde" loading="lazy">
+</section>
 </main>
-<footer><div class="wrap"><span>Dash Moda</span><a href="privacidade.html">Privacidade</a><a id="mail" hidden>Falar com a gente</a></div></footer>
-<noscript><style>.stage,.floor,.track,.rescue{display:none!important}</style></noscript>
-<script src="js/config.js?v=2"></script><script src="js/engine.js?v=2"></script><script src="js/art.js?v=2"></script><script src="js/demo.js?v=2"></script><script src="js/site.js?v=2"></script>
+<footer><span class="mark" aria-hidden="true">dash moda</span><div><a href="privacidade.html">Privacidade</a><a id="mail" hidden>Falar com a gente</a><a href="creditos.html">Créditos das fotos</a></div></footer>
+<noscript><style>#monte,#sete-dias,.rescue,#cmp{display:none!important}</style></noscript>
+<script src="js/config.js?v=5"></script><script src="js/engine.js?v=5"></script><script src="js/art.js?v=5"></script><script src="js/demo.js?v=5"></script><script src="js/site.js?v=5"></script>
 </body>
 </html>

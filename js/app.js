@@ -41,7 +41,7 @@
   }
 
   // ---- pedaços de tela ----
-  const pic = (i) => (i.photo ? `<img${i.cut ? ' class="cut"' : ''} src="${esc(i.photo)}" alt="">` : Art.garment(i.kind, COLORS[i.color]?.hex || '#999', COLORS[i.color]?.print));
+  const pic = (i) => Art.pic(i, true);
   const card = (i, act, sub) => `<button type="button" class="card" data-act="${act}" data-id="${esc(i.id)}"><span class="thumb">${pic(i)}</span><b>${esc(i.name)}</b><small>${esc(sub)}</small></button>`;
   const opts = (o, sel) => Object.entries(o).map(([k, v]) => `<option value="${k}"${String(k) === String(sel) ? ' selected' : ''}>${esc(v.label || v)}</option>`).join('');
   const kindOpts = (sel) => Object.entries(CATS).map(([c, l]) => `<optgroup label="${l}">${opts(Object.fromEntries(Object.entries(KINDS).filter(([, k]) => k.cat === c)), sel)}</optgroup>`).join('');
@@ -69,20 +69,19 @@
     if (dlg.open && dlg.dataset.day) openDay(dlg.dataset.day);
   }
 
-  // ---- look: peças grandes à esquerda, casaco, calçado e acessório à direita ----
+  // ---- look: as peças montadas sobre um fundo de cor ----
   const cap = (s) => s.replace(/^./, (c) => c.toUpperCase());
   const list = (l) => new Intl.ListFormat('pt-BR').format(l);
   const SLOT = { top: 'Parte de cima', bottom: 'Parte de baixo', dress: 'Vestido', layer: 'Casaco', shoes: 'Calçado', extra: 'Acessório' };
   let seen = {}; // o que já estava na tela: só a peça nova se anima
   function collage(parts, date) {
-    const one = (cat) => {
-      const i = parts.find((x) => x.cat === cat); if (!i) return '';
-      const cls = `pc p-${cat}${date && seen[date] && !seen[date].includes(i.id) ? ' new' : ''}`;
-      return date && !S.log[date] ? `<button type="button" class="${cls}" data-act="swap" data-date="${date}" data-cat="${cat}" aria-label="${esc(i.name)}, trocar">${pic(i)}</button>` : `<span class="${cls}">${pic(i)}</span>`;
-    };
-    const small = one('shoes') + one('extra'), side = one('layer') + (small && `<span class="small-pcs">${small}</span>`);
-    return `<div class="look"><span class="col">${one('dress') || one('top') + one('bottom')}</span>${side && `<span class="col side">${side}</span>`}</div>`;
+    return Art.look(parts, (i, cls, img) => {
+      const c = `${cls}${date && !(seen[date] || []).includes(i.id) ? ' new' : ''}`;
+      return date && !S.log[date] ? `<button type="button" class="${c}" data-act="swap" data-date="${date}" data-cat="${i.cat}" aria-label="${esc(i.name)}, trocar">${img}</button>` : `<span class="${c}">${img}</span>`;
+    }, !date);
   }
+  // Tom de cada dia, sem repetir os três anteriores.
+  function tones() { const l = []; return Object.fromEntries(E.week(today).map((d) => { l.push(Art.tone(partsOf(d), l.slice(-3))); return [d, l.at(-1)]; })); }
   const partsOf = (d) => S.plans[d].ids.map(byId).filter(Boolean);
 
   // Tudo sobre um dia: clima, compromissos, peças e ações. Serve à capa e à janela do dia.
@@ -98,7 +97,8 @@
   }
 
   // ---- hoje e semana ----
-  const EMPTY = `<div class="print empty"><div><h1>Seu armário começa com uma foto</h1><p>Estenda a roupa sobre um fundo liso, com boa luz, e fotografe. Pode escolher várias fotos de uma vez.</p><button type="button" class="main" data-act="new-item">Adicionar roupas</button></div></div>`;
+  const RACK = `<div class="rack" aria-hidden="true">${['vestido-folhas', 'casaquinho-tweed', 'saia-azul', 'bolsa-laranja', 'trico-laranja'].map((n) => `<img src="img/roupas/${n}.webp" alt="">`).join('')}</div>`;
+  const EMPTY = `<div class="print empty">${RACK}<div><h1>Seu armário começa com uma foto</h1><p>Estenda a roupa na cama ou no chão, com boa luz, e fotografe. Pode escolher várias fotos de uma vez.</p><button type="button" class="main" data-act="new-item">Adicionar roupas</button></div></div>`;
   function cityBar() {
     if (framed) return '<p class="small">Nesta prévia a previsão ao vivo é bloqueada. Toque no clima do dia para mudar e ver o look se refazer.</p>';
     return `<form class="city" data-form="city"><label for="city">Cidade da previsão<input id="city" value="${esc(S.city?.name || '')}" placeholder="Ex.: Curitiba" autocomplete="off" required></label><button>Buscar</button>
@@ -109,21 +109,21 @@
     const y = E.addDays(today, -1), yp = S.past;
     const ask = yp?.date === y && !S.log[y] && S.dismissed !== y && yp.ids.every(byId)
       ? `<div class="ask"><p>Ontem você usou <b>${esc(list(yp.ids.map((id) => byId(id).name)))}</b>?</p><button type="button" data-act="past-yes">Usei</button><button type="button" class="link" data-act="past-no">Não usei</button></div>` : '';
-    const photos = items.filter((i) => i.photo).length;
-    const html = `${ask}<section class="cover">${collage(partsOf(today), today)}<div class="detail"><p class="when">${esc(fFull(today))}</p><h1>${esc(cap(fDay(today)).replace('-feira', ''))}</h1>${detail(today)}</div></section>
+    const mine = items.filter((i) => i.photo && !i.example).length, tone = tones(), name = cap(fDay(today)).replace('-feira', '');
+    const html = `${ask}<section class="cover" style="--bg:${tone[today]}"><div class="stage"><h1 style="--n:${name.length}">${esc(name)}</h1>${collage(partsOf(today), today)}</div><div class="detail"><p class="when">${esc(fFull(today))}</p>${detail(today)}</div></section>
       <section class="wrap"><div class="head2"><h2>Próximos dias</h2>${cityBar()}<button type="button" class="link" data-act="reshuffle">Refazer os não fixados</button></div></section>
-      <div class="rail" tabindex="0" role="group" aria-label="Looks dos próximos dias">${E.week(today).slice(1).map(vDay).join('')}</div>
-      ${photos < 3 ? '<section class="print"><div><h2>Troque os desenhos pelas suas roupas</h2><p>Fotografe cada peça sobre um fundo liso. O app recorta a roupa e passa a combinar o que é seu.</p><button type="button" class="main" data-act="new-item">Adicionar fotos</button></div></section>' : ''}`;
+      <div class="rail" tabindex="0" role="group" aria-label="Looks dos próximos dias">${E.week(today).slice(1).map((d) => vDay(d, tone[d])).join('')}</div>
+      ${mine < 3 ? `<section class="print">${RACK}<div><h2>Agora com as suas roupas</h2><p>Fotografe cada peça esticada, com boa luz. O app recorta a roupa e passa a combinar o que é seu.</p><button type="button" class="main" data-act="new-item">Adicionar fotos</button></div></section>` : ''}`;
     seen = { [today]: S.plans[today].ids };
     return html;
   }
-  function vDay(d) {
+  function vDay(d, tone) {
     const wx = S.weather[d], evs = E.eventsOn(S.events, d), n = E.lookAlerts(partsOf(d), needOf(d)).length;
-    return `<button type="button" class="day" data-act="day" data-date="${d}">${collage(partsOf(d))}<span class="cap"><b>${esc(short(d))}</b><span>${wx ? `${wx.max}°` : ''}</span></span>
+    return `<button type="button" class="day" data-act="day" data-date="${d}"><span class="field" style="--bg:${tone}"><b>${esc(short(d))}</b>${collage(partsOf(d))}</span><span class="cap"><span>${wx ? `${Art.weather(wx.kind)}${wx.min}° a ${wx.max}°` : 'Sem previsão'}</span></span>
       <small>${esc(evs.map((e) => e.title).join(', ') || 'Agenda livre')}</small>${S.plans[d].locked ? '<small><b>Fixado</b></small>' : n ? `<small class="bad">${n} ${n === 1 ? 'aviso' : 'avisos'}</small>` : ''}</button>`;
   }
   function openDay(d) {
-    open(cap(fDay(d)), `<p class="when">${esc(fFull(d))}</p>${collage(partsOf(d), d)}${detail(d)}`);
+    open(cap(fDay(d)), `<p class="when">${esc(fFull(d))}</p><div class="field" style="--bg:${tones()[d]}">${collage(partsOf(d), d)}</div>${detail(d)}`);
     dlg.dataset.day = d; seen[d] = S.plans[d].ids;
   }
 
@@ -148,9 +148,10 @@
     return strong.length ? `${cap(list(strong))}${strong.length < c.length ? ' com neutros' : ''}` : 'Só tons neutros';
   }
   const keyOf = (ids) => [...ids].sort().join('|');
-  function lookCard(ids, n) {
+  function lookCard(ids, n, all) {
+    const tn = []; for (let k = 0; k <= n; k++) tn.push(Art.tone(all[k].map(byId), tn.slice(-3)));
     const parts = ids.map(byId), on = S.saved.some((s) => keyOf(s) === keyOf(ids));
-    return `<article class="idea">${collage(parts)}<div class="cap"><h3>${esc(why(parts))}</h3><button type="button" class="heart" data-act="save" data-n="${n}" aria-pressed="${on}" aria-label="${on ? 'Tirar dos salvos' : 'Salvar look'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20C5 15 3 11.5 3 8.5 3 6 5 4 7.5 4 9.5 4 11 5 12 6.8 13 5 14.5 4 16.5 4 19 4 21 6 21 8.5 21 11.5 19 15 12 20Z"/></svg></button></div>
+    return `<article class="idea"><div class="field" style="--bg:${tn[n]}">${collage(parts)}</div><div class="cap"><h3>${esc(why(parts))}</h3><button type="button" class="heart" data-act="save" data-n="${n}" aria-pressed="${on}" aria-label="${on ? 'Tirar dos salvos' : 'Salvar look'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20C5 15 3 11.5 3 8.5 3 6 5 4 7.5 4 9.5 4 11 5 12 6.8 13 5 14.5 4 16.5 4 19 4 21 6 21 8.5 21 11.5 19 15 12 20Z"/></svg></button></div>
       <small>${esc(list(parts.map((p) => p.name)))}</small><button type="button" class="link" data-act="wear" data-n="${n}">Vestir em um dia</button></article>`;
   }
   let shown = [];
@@ -260,7 +261,7 @@
     draft = it ? { ...it, isNew: false } : { isNew: true, kind: 'camiseta', color: 'preto', warm: 1, styles: ['casual'], rain: false, name: '' };
     const d = draft, last = it ? E.lastWorn(S.log)(it) : '';
     open(it ? 'Editar peça' : 'Adicionar roupa', `<form class="f" data-form="item">
-      <label class="all photo" for="ph"><span class="thumb" id="prev">${pic(d)}</span><span><b>${d.photo ? 'Trocar foto' : 'Escolher foto'}</b><small id="ph-s" role="status">${it ? 'Use um fundo liso para o recorte ficar limpo.' : 'Pode escolher várias: abro uma ficha para cada. Fundo liso dá o melhor recorte.'}</small></span><input id="ph" type="file" accept="image/*"${it ? '' : ' multiple'}></label>
+      <label class="all photo" for="ph"><span class="thumb" id="prev">${pic(d)}</span><span><b>${d.photo ? 'Trocar foto' : 'Escolher foto'}</b><small id="ph-s" role="status">${it ? 'Roupa esticada e boa luz dão o melhor recorte.' : 'Pode escolher várias: abro uma ficha para cada. Roupa esticada e boa luz dão o melhor recorte.'}</small></span><input id="ph" type="file" accept="image/*"${it ? '' : ' multiple'}></label>
       <label class="ck all" for="i-cut" id="cut-row" hidden><input id="i-cut" type="checkbox" checked>Tirar o fundo da foto</label>
       <label for="i-k">Tipo<select id="i-k">${kindOpts(d.kind)}</select></label><label for="i-c">Cor principal<select id="i-c">${opts(COLORS, d.color)}</select></label>
       <label class="all" for="i-n">Nome<input id="i-n" maxlength="60" value="${esc(d.name)}" placeholder="Se deixar vazio, uso tipo e cor"></label>
@@ -282,24 +283,25 @@
       const r = Math.min(1, 800 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
       c.width = Math.max(1, Math.round(img.naturalWidth * r)); c.height = Math.max(1, Math.round(img.naturalHeight * r));
       const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
-      const color = mainColor(g, c.width, c.height);
-      return { raw: c.toDataURL('image/jpeg', 0.82), color, clean: cutout(g, c.width, c.height) };
+      const raw = c.toDataURL('image/jpeg', 0.82), w = c.width, h = c.height, clean = cutout(g, w, h, await Cut.mask(c)) || cutout(g, w, h);
+      return { raw, color: clean ? clean.color : mainColor(g.getImageData(w * 0.35 | 0, h * 0.35 | 0, Math.max(1, w * 0.3 | 0), Math.max(1, h * 0.3 | 0)).data), clean: clean && clean.url };
     } finally { URL.revokeObjectURL(url); }
   }
-  // Tira o fundo quando ele é liso: parte das bordas e apaga o que tem a mesma cor, até encontrar a roupa.
+  // Com a máscara do modelo (cut.js), usa a opacidade dela. Sem máscara, tira só fundo liso: parte das bordas e apaga o que tem a mesma cor, até encontrar a roupa.
   // Devolve null quando não dá para confiar no resultado; aí vale a foto inteira.
-  function cutout(g, w, h) {
-    const im = g.getImageData(0, 0, w, h), p = im.data, N = w * h, edge = [];
+  function cutout(g, w, h, mask) {
+    const im = g.getImageData(0, 0, w, h), p = im.data, N = w * h, edge = [], bg = new Uint8Array(N), q = new Int32Array(N); let a = 0, b = 0;
+    const near = (i, fn) => { const x = i % w; if (x) fn(i - 1); if (x < w - 1) fn(i + 1); if (i >= w) fn(i - w); if (i < N - w) fn(i + w); };
+    if (mask) for (let i = 0; i < N; i++) bg[i] = mask[i] < 8 ? 1 : 0; else {
     for (let x = 0; x < w; x++) edge.push(x, (h - 1) * w + x);
     for (let y = 0; y < h; y++) edge.push(y * w, y * w + w - 1);
     const med = [0, 1, 2].map((k) => { const v = edge.map((i) => p[i * 4 + k]).sort((a, b) => a - b); return v[v.length >> 1]; });
     const far = (i) => Math.abs(p[i * 4] - med[0]) + Math.abs(p[i * 4 + 1] - med[1]) + Math.abs(p[i * 4 + 2] - med[2]);
     const step = (a, b) => Math.abs(p[a * 4] - p[b * 4]) + Math.abs(p[a * 4 + 1] - p[b * 4 + 1]) + Math.abs(p[a * 4 + 2] - p[b * 4 + 2]);
     if (edge.filter((i) => far(i) < 70).length < edge.length * 0.8) return null;
-    const bg = new Uint8Array(N), q = new Int32Array(N); let a = 0, b = 0;
     for (const i of edge) if (!bg[i] && far(i) < 70) { bg[i] = 1; q[b++] = i; }
-    const near = (i, fn) => { const x = i % w; if (x) fn(i - 1); if (x < w - 1) fn(i + 1); if (i >= w) fn(i - w); if (i < N - w) fn(i + w); };
     while (a < b) { const i = q[a++]; near(i, (n) => { if (!bg[n] && (far(n) < 26 || (far(n) < 110 && step(i, n) < 14))) { bg[n] = 1; q[b++] = n; } }); }
+    }
     // descarta migalhas soltas: fica só o que tem ao menos 4% da maior parte
     const id = new Int32Array(N), size = [0];
     for (let s = 0; s < N; s++) {
@@ -313,31 +315,44 @@
     if (area < N * 0.06 || area > N * 0.92 || area < (x1 - x0) * (y1 - y0) * 0.25) return null;
     for (let i = 0; i < N; i++) { // contorno suave de um pixel
       if (!keep(i)) { p[i * 4 + 3] = 0; continue; }
+      if (mask) { p[i * 4 + 3] = mask[i]; continue; }
       let out = 0; near(i, (n) => { if (bg[n]) out++; }); if (out) p[i * 4 + 3] = 255 - out * 70;
     }
     const c = document.createElement('canvas'), m = 4; c.width = x1 - x0 + 1 + 2 * m; c.height = y1 - y0 + 1 + 2 * m;
     c.getContext('2d').putImageData(im, m - x0, m - y0, x0, y0, x1 - x0 + 1, y1 - y0 + 1);
-    return c.toDataURL('image/webp', 0.85);
+    return { url: c.toDataURL('image/webp', 0.85), color: mainColor(p) };
   }
   function usePhoto() { const on = !!draft.clean && $('i-cut').checked; draft.photo = on ? draft.clean : draft.raw; draft.cut = on; $('prev').innerHTML = pic(draft); }
-  // Cor mais comum no centro da foto, onde a roupa costuma estar. É só um palpite.
-  function mainColor(g, w, h) {
-    const x = w * 0.35 | 0, y = h * 0.35 | 0, p = g.getImageData(x, y, Math.max(1, w * 0.3 | 0), Math.max(1, h * 0.3 | 0)).data, votes = {};
-    const pal = Object.entries(COLORS).filter(([, c]) => !c.print).map(([k, c]) => [k, ...[1, 3, 5].map((i) => parseInt(c.hex.slice(i, i + 2), 16))]);
+  function lab(c) {
+    const [r, g, b] = c.map((v) => (v /= 255) > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92), f = (t) => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 0.1379;
+    const x = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.9505), y = f(0.2126 * r + 0.7152 * g + 0.0722 * b), z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089);
+    return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+  }
+  // Cor mais comum da roupa (ou do centro da foto, sem recorte). É só um palpite.
+  function mainColor(p) {
+    const votes = {};
+    const pal = Object.entries(COLORS).filter(([, c]) => !c.print).map(([k, c]) => [k, ...lab([1, 3, 5].map((i) => parseInt(c.hex.slice(i, i + 2), 16)))]);
     for (let i = 0; i < p.length; i += 4 * 23) {
-      let b = 1e9, n = ''; for (const [k, r, gg, bb] of pal) { const e = (p[i] - r) ** 2 * 0.3 + (p[i + 1] - gg) ** 2 * 0.59 + (p[i + 2] - bb) ** 2 * 0.2; if (e < b) { b = e; n = k; } }
+      if (p[i + 3] < 200) continue;
+      const [L, A, B] = lab([p[i], p[i + 1], p[i + 2]]); // o matiz pesa mais que a luz: sombra não muda a cor da roupa
+      let b = 1e9, n = ''; for (const [k, l, x, y] of pal) { const e = (L - l) ** 2 * 0.35 + (A - x) ** 2 * 1.6 + (B - y) ** 2 * 1.6; if (e < b) { b = e; n = k; } }
       votes[n] = (votes[n] || 0) + 1;
     }
     return Object.entries(votes).sort((a, b) => b[1] - a[1])[0][0];
   }
   async function loadPhoto(file) {
-    const me = draft, st = $('ph-s'); st.textContent = 'Preparando a foto…'; $('i-save').disabled = true;
+    const me = draft, st = $('ph-s'); st.textContent = Cut.isReady() ? 'Recortando a roupa…' : 'Preparando o recorte. A primeira foto demora um pouco mais…'; $('i-save').disabled = true;
     try {
       const r = await readPhoto(file); if (draft !== me) return;
       Object.assign(draft, { raw: r.raw, clean: r.clean }); $('i-c').value = r.color; $('i-cut').checked = true; $('cut-row').hidden = !r.clean; usePhoto();
-      st.textContent = `Cor sugerida pela foto: confira.${r.clean ? '' : ' O fundo não é liso, então mantive a foto inteira.'}${queue.length ? ` Faltam mais ${queue.length}.` : ''}`;
+      st.textContent = `Cor sugerida pela foto: confira.${r.clean ? '' : ' Não consegui separar a roupa do fundo, então mantive a foto inteira.'}${queue.length ? ` Faltam mais ${queue.length}.` : ''}`;
     } catch { if (draft === me) st.innerHTML = '<span class="bad">Não consegui abrir essa foto. Use JPG, PNG ou WebP.</span>'; }
     if (draft === me) $('i-save').disabled = false;
+  }
+  // "Saia preta", "Blazer preto"
+  function colorName(kind, color) {
+    const k = KINDS[kind].label.split(' ou ')[0], c = COLORS[color].label.toLowerCase();
+    return `${k} ${/^\S*a\b/.test(k) ? c.replace(/o$/, 'a') : c}`;
   }
   function submitItem() {
     const styles = Object.keys(OCCASIONS).filter((k) => $(`s-${k}`).checked);
@@ -345,7 +360,7 @@
     const kind = $('i-k').value, color = $('i-c').value, lw = $('i-l').value || null;
     const { isNew, example, raw, clean, ...base } = draft;
     const it = { ...base, id: base.id || uid(), added: base.added || today, kind, cat: KINDS[kind].cat, color, warm: +$('i-w').value, styles, rain: $('i-r').checked, lastWorn: base.lastWorn || null,
-      name: $('i-n').value.trim() || `${KINDS[kind].label} ${COLORS[color].label.toLowerCase()}` };
+      name: $('i-n').value.trim() || colorName(kind, color) };
     if (isNew) { it.lastWorn = lw; items.push(it); } else {
       // corrigir a data vale mais que os registros posteriores a ela
       if (lw !== E.lastWorn(S.log)(byId(it.id))) { it.lastWorn = lw; for (const d in S.log) if (!lw || d > lw) S.log[d] = S.log[d].filter((x) => x !== it.id); }
@@ -353,7 +368,7 @@
     }
     saveItem(it); commit();
     const next = queue.shift();
-    if (next) { const rest = queue; openItem(); queue = rest; loadPhoto(next); toast(`${it.name} salva.`); } else { dlg.close(); toast(`${it.name} salva.`); }
+    if (next) { const rest = queue; openItem(); queue = rest; loadPhoto(next); toast(`Peça salva: ${it.name}.`); } else { dlg.close(); toast(`Peça salva: ${it.name}.`); }
   }
 
   // ---- previsão ----
@@ -391,7 +406,7 @@
       const good = j.items.filter((i) => i && typeof i.id === 'string' && KINDS[i.kind]).map((i) => ({
         id: i.id, name: String(i.name).slice(0, 60), kind: i.kind, cat: KINDS[i.kind].cat, color: COLORS[i.color] ? i.color : 'preto', warm: [0, 1, 2, 3].includes(i.warm) ? i.warm : KINDS[i.kind].warm,
         styles: (Array.isArray(i.styles) ? i.styles : []).filter((s) => OCCASIONS[s]), rain: !!i.rain, lastWorn: isDate(i.lastWorn) ? i.lastWorn : null, added: isDate(i.added) ? i.added : today, out: !!i.out, example: !!i.example,
-        ...(/^data:image\/(jpeg|png|webp);base64,/.test(i.photo) ? { photo: i.photo, cut: !!i.cut } : {}) }));
+        ...(/^(data:image\/(jpeg|png|webp);base64,|img\/roupas\/[\w-]+\.webp$)/.test(i.photo) ? { photo: i.photo, cut: !!i.cut } : {}) }));
       const s = j.state || {}, dated = (o, f) => Object.fromEntries(Object.entries(o || {}).filter(([d, x]) => isDate(d) && f(x)));
       const strs = (a) => Array.isArray(a) && a.every((x) => typeof x === 'string');
       const next = { ...fresh(), limit: +s.limit || 60, saved: (Array.isArray(s.saved) ? s.saved : []).filter(strs), log: dated(s.log, strs), plans: dated(s.plans, (p) => p && strs(p.ids)),
@@ -484,6 +499,12 @@
   });
   window.addEventListener('hashchange', () => { seen = {}; render(); window.scrollTo(0, 0); view.focus({ preventScroll: true }); });
 
+  // As peças da capa se movem de leve com o cursor, cada uma na sua profundidade.
+  if (matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) view.addEventListener('pointermove', (e) => {
+    const s = e.target.closest('.stage'); if (!s) return; const r = s.getBoundingClientRect();
+    s.style.setProperty('--mx', ((e.clientX - r.left) / r.width - 0.5).toFixed(3)); s.style.setProperty('--my', ((e.clientY - r.top) / r.height - 0.5).toFixed(3));
+  });
+
   // Guarda o look de ontem antes de a semana andar.
   function rollover() {
     const y = E.addDays(today, -1), p = S.plans[y];
@@ -493,7 +514,16 @@
 
   (async () => {
     const got = await Store.open(); persistent = got.ok;
-    if (got.meta) { items = got.items; S = { ...fresh(), ...got.meta }; rollover(); }
+    if (got.meta) {
+      items = got.items; S = { ...fresh(), ...got.meta };
+      if (items.some((i) => i.example && !i.photo)) { // exemplos antigos, ainda em desenho: troca pelos de foto
+        const d = Demo(today); items = [...items.filter((i) => !i.example), ...d.items]; const has = (ids) => ids.every(byId);
+        S.events = [...S.events.filter((e) => !e.example), ...d.events]; S.weather = { ...d.weather, ...Object.fromEntries(Object.entries(S.weather).filter(([, w]) => w.src !== 'demo')) };
+        S.saved = S.saved.filter(has); S.plans = {}; S.past = null; S.log = Object.fromEntries(Object.entries(S.log).filter(([, l]) => has(l)));
+        await Store.replace(items, S).catch(fail);
+      }
+      rollover();
+    }
     else { const d = Demo(today); items = d.items; S = { ...fresh(), events: d.events, weather: d.weather }; replan(); await Store.replace(items, S).catch(fail); }
     replan(); saveMeta(); render(); refreshWx();
     if (window.isSecureContext && location.protocol !== 'file:' && 'serviceWorker' in navigator && !framed) navigator.serviceWorker.register('sw.js').catch(() => {});

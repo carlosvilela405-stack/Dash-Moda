@@ -38,11 +38,13 @@ Fotos e agenda ficam só no navegador (IndexedDB) e não passam de um aparelho p
 
 - `js/engine.js`: regras, sem interface
 - `js/app.js`: telas; `js/store.js`: gravação; `js/weather.js`: previsão
-- `js/art.js`: desenhos; `js/demo.js`: exemplos
+- `js/art.js`: montagem dos looks e tons de fundo; `js/demo.js`: exemplos
 - `js/site.js` e `css/site.css`: página de vendas
-- `img/estampa.svg`: estampa tropical própria, usada em convites e telas vazias
+- `img/roupas/`: fotos dos exemplos; `img/base/`: foto em cinza de cada tipo, tingida quando a peça não tem foto; `img/fotos/`: fotos da página de vendas. Origem e licenças em `creditos.html`
+- `js/cut.js` e `recorte/`: recorte da roupa no aparelho (U²-Net, Apache 2.0, e ONNX Runtime, MIT); baixados na primeira foto
+- `css/look.css`: composição do look, usada pelo app e pela página de vendas
 - `sw.js`: abre o app sem internet. Ao criar um arquivo novo do app, inclua-o na lista `FILES`
-- Ao mudar CSS ou JS, troque o `?v=2` das páginas HTML pelo número seguinte, para o navegador não misturar versões
+- Ao mudar CSS ou JS, troque o `?v=` das páginas HTML pelo número seguinte, para o navegador não misturar versões
 
 Testes (Node 22 ou mais novo):
 
