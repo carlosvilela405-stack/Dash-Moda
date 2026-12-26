@@ -10,9 +10,10 @@
   const framed = window.self !== window.top; // dentro de outra página, downloads são bloqueados
 
   let today = E.iso(), items = [], persistent = true, wxMsg = '', wxRun = 0, queue = [], draft = null;
+  let idea = { base: '', occasion: '', skip: [], looks: [] }; // tela Combinar
   let filter = { q: '', cat: '', color: '' };
   let S = fresh();
-  function fresh() { return { events: [], weather: {}, plans: {}, log: {}, city: null, limit: 60, dismissed: '' }; }
+  function fresh() { return { events: [], weather: {}, plans: {}, log: {}, city: null, limit: 60, dismissed: '', saved: [] }; }
   const byId = (id) => items.find((i) => i.id === id);
 
   // ---- gravação ----
@@ -35,11 +36,12 @@
     const t = $('toast'); clearTimeout(toastT);
     t.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button type="button">Desfazer</button>' : '<i></i>'}`;
     if (undo) t.querySelector('button').onclick = () => { t.className = ''; undo(); };
+    (dlg.open ? dlg : document.body).append(t); // janela aberta deixa o resto da página inerte
     t.className = 'show'; toastT = setTimeout(() => { t.className = ''; }, undo ? 9000 : 5000);
   }
 
   // ---- pedaços de tela ----
-  const pic = (i) => (i.photo ? `<img src="${esc(i.photo)}" alt="" loading="lazy">` : Art.garment(i.kind, COLORS[i.color]?.hex || '#999', COLORS[i.color]?.print));
+  const pic = (i) => (i.photo ? `<img${i.cut ? ' class="cut"' : ''} src="${esc(i.photo)}" alt="">` : Art.garment(i.kind, COLORS[i.color]?.hex || '#999', COLORS[i.color]?.print));
   const card = (i, act, sub) => `<button type="button" class="card" data-act="${act}" data-id="${esc(i.id)}"><span class="thumb">${pic(i)}</span><b>${esc(i.name)}</b><small>${esc(sub)}</small></button>`;
   const opts = (o, sel) => Object.entries(o).map(([k, v]) => `<option value="${k}"${String(k) === String(sel) ? ' selected' : ''}>${esc(v.label || v)}</option>`).join('');
   const kindOpts = (sel) => Object.entries(CATS).map(([c, l]) => `<optgroup label="${l}">${opts(Object.fromEntries(Object.entries(KINDS).filter(([, k]) => k.cat === c)), sel)}</optgroup>`).join('');
@@ -52,83 +54,150 @@
     return { need: needOf(date), date, uses, last: E.lastWorn(S.log) };
   }
 
-  const TITLES = { semana: 'Looks da semana', armario: 'Meu armário', agenda: 'Agenda', paradas: 'Peças paradas' };
-  const tab = () => (TITLES[location.hash.slice(1)] ? location.hash.slice(1) : 'semana');
+  const VIEWS = { semana: vWeek, combinar: vIdeas, armario: vCloset, agenda: vAgenda, paradas: vIdle };
+  const tab = () => (VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : 'semana');
 
   function render() {
-    const t = tab(), rail = view.querySelector('.rail')?.scrollLeft;
-    $('title').textContent = TITLES[t];
-    document.querySelectorAll('nav a').forEach((a) => (a.hash === `#${t}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
-    $('idle-n').textContent = idle().length || '';
+    const t = tab(), rails = [...view.querySelectorAll('.rail')].map((r) => r.scrollLeft);
+    document.querySelectorAll('nav a').forEach((a) => (a.hash === `#${t === 'paradas' ? 'armario' : t}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
     const ex = items.some((i) => i.example) || S.events.some((e) => e.example);
-    $('notice').innerHTML = (persistent ? '' : '<div><span class="bad">Este navegador não está guardando dados: o que você mudar some ao fechar.</span></div>')
-      + (ex ? '<div><span>Roupas, agenda e clima de exemplo, para você ver como funciona.</span><button type="button" class="link" data-act="clear-demo">Começar com as minhas</button></div>' : '');
-    view.innerHTML = { semana: vWeek, armario: vCloset, agenda: vAgenda, paradas: vIdle }[t]();
-    if (rail) view.querySelector('.rail')?.scrollTo(rail, 0);
+    $('notice').innerHTML = (persistent ? '' : '<p>Este navegador não está guardando dados: o que você mudar some ao fechar.</p>')
+      + (ex ? '<p>Você está vendo roupas de exemplo. <button type="button" data-act="clear-demo">Começar com as minhas</button></p>' : '');
+    view.innerHTML = VIEWS[t]();
+    view.dataset.tab = t;
+    view.querySelectorAll('.rail').forEach((r, n) => r.scrollTo(rails[n] || 0, 0));
+    if (dlg.open && dlg.dataset.day) openDay(dlg.dataset.day);
   }
 
-  // ---- semana ----
-  const HOOK = '<svg class="hook" viewBox="0 0 44 34" aria-hidden="true"><path d="M22 20v-4q7-2 7-7t-7-5-7 4M22 20 4 32h36Z"/></svg>';
-  const EMPTY = `<div class="empty">${Art.garment('camiseta', '#c4124f')}<h2>Seu armário está vazio</h2><p>Escolha fotos das suas roupas, várias de uma vez se quiser. Com partes de cima, de baixo e calçados, os looks já aparecem.</p><button type="button" class="main" data-act="new-item">Adicionar roupas</button></div>`;
+  // ---- look: peças grandes à esquerda, casaco, calçado e acessório à direita ----
+  const cap = (s) => s.replace(/^./, (c) => c.toUpperCase());
+  const list = (l) => new Intl.ListFormat('pt-BR').format(l);
+  const SLOT = { top: 'Parte de cima', bottom: 'Parte de baixo', dress: 'Vestido', layer: 'Casaco', shoes: 'Calçado', extra: 'Acessório' };
+  let seen = {}; // o que já estava na tela: só a peça nova se anima
+  function collage(parts, date) {
+    const one = (cat) => {
+      const i = parts.find((x) => x.cat === cat); if (!i) return '';
+      const cls = `pc p-${cat}${date && seen[date] && !seen[date].includes(i.id) ? ' new' : ''}`;
+      return date && !S.log[date] ? `<button type="button" class="${cls}" data-act="swap" data-date="${date}" data-cat="${cat}" aria-label="${esc(i.name)}, trocar">${pic(i)}</button>` : `<span class="${cls}">${pic(i)}</span>`;
+    };
+    const small = one('shoes') + one('extra'), side = one('layer') + (small && `<span class="small-pcs">${small}</span>`);
+    return `<div class="look"><span class="col">${one('dress') || one('top') + one('bottom')}</span>${side && `<span class="col side">${side}</span>`}</div>`;
+  }
+  const partsOf = (d) => S.plans[d].ids.map(byId).filter(Boolean);
+
+  // Tudo sobre um dia: clima, compromissos, peças e ações. Serve à capa e à janela do dia.
+  function detail(d) {
+    const p = S.plans[d], parts = partsOf(d), wx = S.weather[d], evs = E.eventsOn(S.events, d), need = needOf(d), worn = !!S.log[d];
+    const cats = [...(parts.some((x) => x.cat === 'dress') ? ['dress'] : ['top', 'bottom']), 'layer', 'shoes', 'extra'];
+    return `<div class="facts"><button type="button" class="wx" data-act="wx" data-date="${d}" aria-label="Ajustar clima">${Art.weather(wx?.kind)}<span>${wx ? `<b>${wx.min}° a ${wx.max}°</b>${wx.rain}% de chuva${wx.src === 'manual' ? ', ajustado' : ''}` : '<b>Sem previsão</b>Informar o clima'}</span></button>
+      <ul class="ev">${evs.map((e) => `<li>${e.time ? `<b>${esc(e.time)}</b> ` : ''}${esc(e.title)}</li>`).join('') || '<li>Agenda livre</li>'}</ul></div>
+      <ul class="pieces">${cats.map((c) => { const i = parts.find((x) => x.cat === c); return `<li><button type="button" data-act="swap" data-date="${d}" data-cat="${c}"${worn ? ' disabled' : ''}><small>${SLOT[c]}</small><span>${i ? esc(i.name) : c === 'layer' && !need.layer ? 'Não precisa' : 'Nenhum'}</span>${worn ? '' : `<u>${i ? 'Trocar' : 'Escolher'}</u>`}</button></li>`; }).join('')}</ul>
+      ${worn ? '' : E.lookAlerts(parts, need).map((a) => `<p class="warn">${esc(a)}</p>`).join('')}
+      <div class="acts">${worn ? '<p>Look usado hoje.</p><button type="button" data-act="worn">Desfazer</button>' : `${d === today && parts.length ? '<button type="button" class="main wide" data-act="worn">Usei este look</button>' : ''}
+        <button type="button" data-act="another" data-date="${d}">Outro look</button><button type="button" class="${p.locked ? 'on' : ''}" aria-pressed="${!!p.locked}" data-act="lock" data-date="${d}">${p.locked ? 'Fixado' : 'Fixar'}</button>`}</div>`;
+  }
+
+  // ---- hoje e semana ----
+  const EMPTY = `<div class="print empty"><div><h1>Seu armário começa com uma foto</h1><p>Estenda a roupa sobre um fundo liso, com boa luz, e fotografe. Pode escolher várias fotos de uma vez.</p><button type="button" class="main" data-act="new-item">Adicionar roupas</button></div></div>`;
   function cityBar() {
-    if (framed) return '<div class="bar"><p class="small gap">Nesta prévia a previsão ao vivo é bloqueada. Toque no clima de um dia para mudar e ver o look se refazer.</p><button type="button" data-act="reshuffle">Refazer os não fixados</button></div>';
-    return `<div class="bar"><form data-form="city"><label for="city">Cidade da previsão<input id="city" value="${esc(S.city?.name || '')}" placeholder="Ex.: Curitiba" autocomplete="off" required></label><button>Buscar</button></form>
-      <p class="small gap" role="status">${wxMsg ? `<span class="bad">${esc(wxMsg)}</span>` : S.city ? 'Previsão: <a href="https://open-meteo.com/" target="_blank" rel="noopener" style="color:inherit">Open-Meteo</a>' : 'Informe a cidade para usar a previsão real.'}</p>
-      <button type="button" data-act="reshuffle">Refazer os não fixados</button></div>`;
+    if (framed) return '<p class="small">Nesta prévia a previsão ao vivo é bloqueada. Toque no clima do dia para mudar e ver o look se refazer.</p>';
+    return `<form class="city" data-form="city"><label for="city">Cidade da previsão<input id="city" value="${esc(S.city?.name || '')}" placeholder="Ex.: Curitiba" autocomplete="off" required></label><button>Buscar</button>
+      <p class="small" role="status">${wxMsg ? `<span class="bad">${esc(wxMsg)}</span>` : S.city ? 'Previsão: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>' : ''}</p></form>`;
   }
   function vWeek() {
     if (!items.some((i) => !i.out)) return EMPTY;
     const y = E.addDays(today, -1), yp = S.past;
-    const ask = S.past?.date === y && !S.log[y] && S.dismissed !== y && yp.ids.every(byId)
-      ? `<div class="bar"><p>Ontem você usou <b>${esc(yp.ids.map((id) => byId(id).name).join(', '))}</b>?</p><button type="button" data-act="past-yes">Usei</button><button type="button" class="link" data-act="past-no">Não usei</button></div>` : '';
-    const html = ask + vDay(today) + `<h2 class="next">Próximos dias</h2>` + cityBar() + `<div class="rail" tabindex="0" role="group" aria-label="Looks dos próximos dias">${E.week(today).slice(1).map(vDay).join('')}</div>`;
-    seen = Object.fromEntries(E.week(today).map((d) => [d, S.plans[d].ids]));
+    const ask = yp?.date === y && !S.log[y] && S.dismissed !== y && yp.ids.every(byId)
+      ? `<div class="ask"><p>Ontem você usou <b>${esc(list(yp.ids.map((id) => byId(id).name)))}</b>?</p><button type="button" data-act="past-yes">Usei</button><button type="button" class="link" data-act="past-no">Não usei</button></div>` : '';
+    const photos = items.filter((i) => i.photo).length;
+    const html = `${ask}<section class="cover">${collage(partsOf(today), today)}<div class="detail"><p class="when">${esc(fFull(today))}</p><h1>${esc(cap(fDay(today)).replace('-feira', ''))}</h1>${detail(today)}</div></section>
+      <section class="wrap"><div class="head2"><h2>Próximos dias</h2>${cityBar()}<button type="button" class="link" data-act="reshuffle">Refazer os não fixados</button></div></section>
+      <div class="rail" tabindex="0" role="group" aria-label="Looks dos próximos dias">${E.week(today).slice(1).map(vDay).join('')}</div>
+      ${photos < 3 ? '<section class="print"><div><h2>Troque os desenhos pelas suas roupas</h2><p>Fotografe cada peça sobre um fundo liso. O app recorta a roupa e passa a combinar o que é seu.</p><button type="button" class="main" data-act="new-item">Adicionar fotos</button></div></section>' : ''}`;
+    seen = { [today]: S.plans[today].ids };
     return html;
   }
-  let seen = {}; // o que já estava na tela: só a peça nova se anima
   function vDay(d) {
-    const now = d === today;
-    const p = S.plans[d], parts = p.ids.map(byId).filter(Boolean), wx = S.weather[d], evs = E.eventsOn(S.events, d), need = needOf(d), worn = !!S.log[d];
-    const slot = (cat, empty) => {
-      const i = parts.find((x) => x.cat === cat), a = `data-date="${d}" data-cat="${cat}"${worn ? ' disabled' : ''}`;
-      return i ? `<button type="button" class="pc p-${cat}${seen[d] && !seen[d].includes(i.id) ? ' new' : ''}" data-act="swap" ${a} aria-label="${esc(i.name)}, trocar" title="${esc(i.name)}">${pic(i)}</button>`
-        : `<button type="button" class="pc none p-${cat}" data-act="swap" ${a}>${empty}</button>`;
-    };
-    const dress = parts.some((x) => x.cat === 'dress'), al = worn ? [] : E.lookAlerts(parts, need);
-    return `<article class="${now ? 'today' : 'day'}">${now ? '' : `<div class="date"><b>${esc(short(d))}</b><small>${esc(fDate(d))}</small></div>${HOOK}`}
-      <div class="look">${dress ? slot('dress') : slot('top', 'Parte de cima') + slot('bottom', 'Parte de baixo')}${slot('layer', need.layer ? 'Pôr casaco' : 'Sem casaco')}${slot('shoes', 'Calçado')}${slot('extra', 'Acessório')}</div>
-      ${now ? `<div class="info"><div class="date"><h2>Hoje, ${esc(fDay(d))}</h2><small>${esc(fFull(d))}</small></div><p class="names">${esc(new Intl.ListFormat('pt-BR').format(parts.map((i) => i.name)))}</p>` : ''}
-      <button type="button" class="wx" data-act="wx" data-date="${d}" aria-label="Ajustar clima">${Art.weather(wx?.kind)}<div>${wx ? `<b>${wx.min}° a ${wx.max}°</b><br><span>${wx.rain}% de chuva${wx.src === 'manual' ? ', ajustado' : ''}</span>` : '<b>Sem previsão</b><br><span>Informar o clima</span>'}</div></button>
-      <ul class="ev">${evs.map((e) => `<li>${e.time ? `<b>${esc(e.time)}</b> ` : ''}${esc(e.title)}</li>`).join('') || '<li class="small">Agenda livre</li>'}</ul>
-      ${al.map((a) => `<p class="warn">${esc(a)}</p>`).join('')}
-      <div class="acts">${worn ? '<button type="button" class="on wide" data-act="worn">Usado hoje. Desfazer</button>' : `
-        <button type="button" data-act="another" data-date="${d}">Outro look</button><button type="button" class="${p.locked ? 'on' : ''}" aria-pressed="${!!p.locked}" data-act="lock" data-date="${d}">${p.locked ? 'Fixado' : 'Fixar'}</button>
-        ${d === today && parts.length ? '<button type="button" class="main wide" data-act="worn">Usei este look</button>' : ''}`}</div>${now ? '</div>' : ''}</article>`;
+    const wx = S.weather[d], evs = E.eventsOn(S.events, d), n = E.lookAlerts(partsOf(d), needOf(d)).length;
+    return `<button type="button" class="day" data-act="day" data-date="${d}">${collage(partsOf(d))}<span class="cap"><b>${esc(short(d))}</b><span>${wx ? `${wx.max}°` : ''}</span></span>
+      <small>${esc(evs.map((e) => e.title).join(', ') || 'Agenda livre')}</small>${S.plans[d].locked ? '<small><b>Fixado</b></small>' : n ? `<small class="bad">${n} ${n === 1 ? 'aviso' : 'avisos'}</small>` : ''}</button>`;
+  }
+  function openDay(d) {
+    open(cap(fDay(d)), `<p class="when">${esc(fFull(d))}</p>${collage(partsOf(d), d)}${detail(d)}`);
+    dlg.dataset.day = d; seen[d] = S.plans[d].ids;
+  }
+
+  // ---- combinar: sugestões a partir de uma peça ou de uma ocasião ----
+  function suggest(more) {
+    const need = { ...needOf(today), occasion: idea.occasion, gym: false }, uses = {}, active = items.filter((i) => !i.out);
+    if (!more) Object.assign(idea, { skip: [], looks: [] });
+    const got = [];
+    for (let n = 0; n < 24 && got.length < 6; n++) {
+      const l = E.buildLook(active, { need, date: today, uses, last: E.lastWorn(S.log) }, { force: idea.base || undefined, skip: idea.skip });
+      if (!l) break;
+      idea.skip.push(l.base); l.ids.forEach((id) => { uses[id] = (uses[id] || 0) + 0.6; });
+      const parts = l.ids.map(byId);
+      if (parts.some((p) => p.cat !== 'extra' && p.id !== idea.base && !p.styles.includes(idea.occasion))) continue;
+      got.push({ ids: l.ids, base: l.base });
+    }
+    idea.looks.push(...got); idea.end = got.length < 6;
+  }
+  // Diz a cor que conduz o look, para a sugestão não parecer sorteio.
+  function why(parts) {
+    const c = [...new Set(parts.map((p) => p.color))], strong = c.filter((k) => !COLORS[k].n).map((k) => COLORS[k].label.toLowerCase());
+    return strong.length ? `${cap(list(strong))}${strong.length < c.length ? ' com neutros' : ''}` : 'Só tons neutros';
+  }
+  const keyOf = (ids) => [...ids].sort().join('|');
+  function lookCard(ids, n) {
+    const parts = ids.map(byId), on = S.saved.some((s) => keyOf(s) === keyOf(ids));
+    return `<article class="idea">${collage(parts)}<div class="cap"><h3>${esc(why(parts))}</h3><button type="button" class="heart" data-act="save" data-n="${n}" aria-pressed="${on}" aria-label="${on ? 'Tirar dos salvos' : 'Salvar look'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20C5 15 3 11.5 3 8.5 3 6 5 4 7.5 4 9.5 4 11 5 12 6.8 13 5 14.5 4 16.5 4 19 4 21 6 21 8.5 21 11.5 19 15 12 20Z"/></svg></button></div>
+      <small>${esc(list(parts.map((p) => p.name)))}</small><button type="button" class="link" data-act="wear" data-n="${n}">Vestir em um dia</button></article>`;
+  }
+  let shown = [];
+  function vIdeas() {
+    const active = items.filter((i) => !i.out); if (!active.length) return EMPTY;
+    const savedTab = idea.occasion === 'salvos', base = byId(idea.base);
+    if (base?.out || (idea.base && !base)) idea.base = '';
+    if (!idea.occasion) idea.occasion = needOf(today).occasion;
+    const stamp = JSON.stringify([idea.base, idea.occasion, active.map((i) => [i.id, i.color, i.warm, i.styles]), S.weather[today]]);
+    if (!savedTab && idea.stamp !== stamp) { suggest(); idea.stamp = stamp; }
+    shown = savedTab ? S.saved.filter((s) => s.every((id) => byId(id) && !byId(id).out)) : idea.looks.map((l) => l.ids);
+    const tabs = Object.entries(OCCASIONS).map(([k, l]) => `<button type="button" data-act="occ" data-occ="${k}" aria-pressed="${idea.occasion === k}">${l}</button>`).join('');
+    return `<section class="wrap title"><h1>${idea.base && !savedTab ? `Combine com ${esc(byId(idea.base).name.toLowerCase())}` : 'Combinações com o que você tem'}</h1></section>
+      <div class="rail pick" role="group" aria-label="Escolha uma peça para combinar"><button type="button" data-act="base" data-id="" aria-pressed="${!idea.base}"><span class="thumb any">Qualquer peça</span></button>${active.map((i) => `<button type="button" data-act="base" data-id="${esc(i.id)}" aria-pressed="${idea.base === i.id}" aria-label="${esc(i.name)}"><span class="thumb">${pic(i)}</span></button>`).join('')}</div>
+      <div class="tabs wrap" role="group" aria-label="Ocasião">${tabs}<button type="button" data-act="occ" data-occ="salvos" aria-pressed="${savedTab}">Salvos</button></div>
+      <div class="ideas">${shown.map(lookCard).join('')}</div>
+      <div class="wrap more">${savedTab ? (shown.length ? '' : '<p>Toque no coração de uma combinação para guardá-la aqui.</p>') : shown.length ? (idea.end ? '<p>Essas são todas as combinações para essa escolha. Novas peças abrem novas sugestões.</p>' : '<button type="button" data-act="more">Mostrar mais</button>') : `<p>Ainda não há peças suficientes para ${OCCASIONS[idea.occasion].toLowerCase()}. Adicione uma parte de cima, uma de baixo e um calçado que sirvam para a ocasião.</p><button type="button" class="main" data-act="new-item">Adicionar roupa</button>`}</div>`;
+  }
+  function openWear(ids) {
+    open('Vestir em qual dia?', `<div class="days">${E.week(today).map((d) => { const wx = S.weather[d], ev = E.eventsOn(S.events, d); return `<button type="button" data-act="wear-on" data-date="${d}"${S.log[d] ? ' disabled' : ''}><b>${d === today ? 'Hoje' : esc(short(d))}</b><span>${wx ? `${wx.min}° a ${wx.max}°` : ''}</span><small>${esc(ev.map((e) => e.title).join(', ') || 'Agenda livre')}</small></button>`; }).join('')}</div>`);
+    dlg.wear = ids;
   }
 
   // ---- armário ----
+  const switcher = (t) => `<nav class="tabs wrap" aria-label="Armário"><a href="#armario"${t === 'armario' ? ' aria-current="page"' : ''}>Todas as peças</a><a href="#paradas"${t === 'paradas' ? ' aria-current="page"' : ''}>Paradas ${idle().length || ''}</a></nav>`;
   function closetGrid() {
-    const q = filter.q.trim().toLowerCase(), last = E.lastWorn(S.log);
-    const list = items.filter((i) => !i.out && (!q || i.name.toLowerCase().includes(q)) && (!filter.color || i.color === filter.color) && (!filter.cat || i.cat === filter.cat));
-    const sub = (i) => { const l = last(i); return l ? `Usada ${since(E.diffDays(l, today))}` : 'Sem uso registrado'; };
-    return Object.entries(CATS).map(([c, l]) => { const g = list.filter((i) => i.cat === c); return g.length ? `<h2>${l} <small>${g.length}</small></h2><div class="grid">${g.map((i) => card(i, 'edit', sub(i))).join('')}</div>` : ''; }).join('') || '<p>Nenhuma peça com esse filtro.</p>';
+    const q = filter.q.trim().toLowerCase(), last = E.lastWorn(S.log), order = Object.keys(CATS);
+    const l = items.filter((i) => !i.out && (!q || i.name.toLowerCase().includes(q)) && (!filter.color || i.color === filter.color) && (!filter.cat || i.cat === filter.cat)).sort((a, b) => order.indexOf(a.cat) - order.indexOf(b.cat));
+    const sub = (i) => { const w = last(i); return w ? `Usada ${since(E.diffDays(w, today))}` : 'Ainda não usada'; };
+    return l.length ? `<div class="grid">${l.map((i) => card(i, 'edit', sub(i))).join('')}</div>` : '<p class="wrap">Nenhuma peça com esse filtro.</p>';
   }
   function vCloset() {
     const n = items.filter((i) => !i.out).length;
     if (!items.length) return EMPTY + backup();
-    const used = Object.fromEntries(Object.entries(COLORS).filter(([k]) => items.some((i) => i.color === k)));
-    return `<div class="bar"><label for="q">Buscar<input id="q" type="search" value="${esc(filter.q)}"></label>
-      <label for="fcat">Categoria<select id="fcat"><option value="">Todas</option>${opts(CATS, filter.cat)}</select></label>
-      <label for="fcor">Cor<select id="fcor"><option value="">Todas</option>${opts(used, filter.color)}</select></label><p class="small">${n} ${n === 1 ? 'peça' : 'peças'} no armário</p></div>
+    const used = Object.fromEntries(Object.entries(COLORS).filter(([k]) => items.some((i) => i.color === k))), cats = Object.entries(CATS).filter(([c]) => items.some((i) => i.cat === c && !i.out));
+    return `<section class="wrap title"><h1>Meu armário</h1><p>${n} ${n === 1 ? 'peça' : 'peças'}</p></section>${switcher('armario')}
+      <div class="wrap filters"><div class="chips" role="group" aria-label="Categoria"><button type="button" data-act="cat" data-cat="" aria-pressed="${!filter.cat}">Tudo</button>${cats.map(([c, l]) => `<button type="button" data-act="cat" data-cat="${c}" aria-pressed="${filter.cat === c}">${l}</button>`).join('')}</div>
+      <label for="fcor">Cor<select id="fcor"><option value="">Todas</option>${opts(used, filter.color)}</select></label><label for="q">Buscar<input id="q" type="search" value="${esc(filter.q)}" placeholder="Nome da peça"></label></div>
       <div id="grid">${closetGrid()}</div>${backup()}`;
   }
-  const backup = () => `<div class="row"><p class="small gap">As fotos ficam só neste navegador.${framed ? '' : ' Faça uma cópia de segurança de vez em quando.'}</p>${framed ? '' : '<button type="button" data-act="export">Baixar cópia</button>'}<label class="btn" for="imp" tabindex="0">Restaurar cópia<input id="imp" type="file" accept=".json,application/json" hidden></label></div>`;
+  const backup = () => `<div class="wrap backup"><p class="small">As fotos ficam só neste navegador.${framed ? '' : ' Faça uma cópia de segurança de vez em quando.'}</p>${framed ? '' : '<button type="button" data-act="export">Baixar cópia</button>'}<label class="btn" for="imp" tabindex="0">Restaurar cópia<input id="imp" type="file" accept=".json,application/json" hidden></label></div>`;
 
   // ---- agenda ----
   function vAgenda() {
     const days = Array.from({ length: 14 }, (_, i) => E.addDays(today, i));
-    return `<div class="sched"><ol>${days.map((d) => { const ev = E.eventsOn(S.events, d); return `<li><div><b>${d === today ? 'Hoje' : esc(short(d))}</b><br><small>${esc(fDate(d))}</small></div><div>${ev.map((e) => `<div class="e"><div>${e.time ? `<b>${esc(e.time)}</b> ` : ''}${esc(e.title)}${e.weekly ? ' <small>toda semana</small>' : ''}</div><select id="oc-${esc(e.id)}-${d}" data-ev="${esc(e.id)}" aria-label="Ocasião de ${esc(e.title)}">${opts(OCCASIONS, e.occasion)}</select><button type="button" class="x" data-act="del-ev" data-id="${esc(e.id)}" aria-label="Remover ${esc(e.title)}">×</button></div>`).join('') || '<small>Livre</small>'}</div></li>`; }).join('')}</ol>
-      <div style="display:grid;gap:20px"><form class="panel" data-form="event"><h2>Novo compromisso</h2>
+    return `<section class="wrap title"><h1>Agenda</h1></section><div class="sched wrap"><ol>${days.map((d) => { const ev = E.eventsOn(S.events, d); return `<li><div><b>${d === today ? 'Hoje' : esc(short(d))}</b><br><small>${esc(fDate(d))}</small></div><div>${ev.map((e) => `<div class="e"><div>${e.time ? `<b>${esc(e.time)}</b> ` : ''}${esc(e.title)}${e.weekly ? ' <small>toda semana</small>' : ''}</div><select id="oc-${esc(e.id)}-${d}" data-ev="${esc(e.id)}" aria-label="Ocasião de ${esc(e.title)}">${opts(OCCASIONS, e.occasion)}</select><button type="button" class="x" data-act="del-ev" data-id="${esc(e.id)}" aria-label="Remover ${esc(e.title)}">×</button></div>`).join('') || '<small>Livre</small>'}</div></li>`; }).join('')}</ol>
+      <div class="panels"><form class="panel" data-form="event"><h2>Novo compromisso</h2>
         <label for="ev-t">O que é<input id="ev-t" required maxlength="120" placeholder="Ex.: Reunião, academia, jantar"></label>
         <div class="f"><label for="ev-d">Dia<input id="ev-d" type="date" required value="${today}" min="${today}"></label><label for="ev-h">Hora<input id="ev-h" type="time"></label></div>
         <label for="ev-o">Ocasião<select id="ev-o"><option value="">Decidir pelo nome</option>${opts(OCCASIONS)}</select></label>
@@ -138,24 +207,28 @@
 
   // ---- paradas ----
   function vIdle() {
-    const list = idle(), out = items.filter((i) => i.out), max = Math.max(1, ...list.map((x) => x.days));
+    const list = idle(), out = items.filter((i) => i.out);
     const wk = E.week(today), warms = new Set(wk.filter((d) => S.weather[d]).map((d) => needOf(d).warm));
     const planned = (id) => wk.find((d) => S.plans[d]?.ids.includes(id));
-    return `<div class="bar"><label for="limit">Sem uso há pelo menos<select id="limit">${opts({ 30: '30 dias', 60: '60 dias', 90: '3 meses', 180: '6 meses', 365: '1 ano' }, S.limit)}</select></label><p class="small gap">${list.length} de ${items.filter((i) => !i.out).length} peças estão paradas.</p></div>
+    return `<section class="wrap title"><h1>Peças paradas</h1><p>${list.length} de ${items.filter((i) => !i.out).length}</p></section>${switcher('paradas')}<div class="wrap"><div class="bar"><label for="limit">Sem uso há pelo menos<select id="limit">${opts({ 30: '30 dias', 60: '60 dias', 90: '3 meses', 180: '6 meses', 365: '1 ano' }, S.limit)}</select></label></div>
       ${list.length ? `<ul class="idle">${list.map(({ item: i, worn, days }) => {
         const p = planned(i.id), off = i.warm && warms.size && ![...warms].some((w) => Math.abs(w - i.warm) < (i.cat === 'shoes' ? 2 : 1));
-        return `<li><button type="button" class="card" data-act="edit" data-id="${esc(i.id)}" aria-label="Editar ${esc(i.name)}"><span class="thumb">${pic(i)}</span></button><div><h3>${esc(i.name)}</h3><p class="n">${days} dias</p><small>${worn ? `Último uso em ${esc(fFull(worn))}` : 'Sem uso desde que entrou no app'}${off ? '. Fora do clima desta semana' : ''}</small><div class="meter"><i style="width:${(days / max) * 100}%"></i></div></div>
-        <div class="row">${p ? `<span>Já está no look de ${p === today ? 'hoje' : esc(fDay(p))}</span>` : `<button type="button" class="main" data-act="rescue" data-id="${esc(i.id)}">Usar nesta semana</button>`}<button type="button" data-act="out" data-id="${esc(i.id)}">Separar para sair</button></div></li>`; }).join('')}</ul>` : '<p style="margin-bottom:36px">Nada parado nesse período. Tudo o que está no armário está em uso.</p>'}
-      ${out.length ? `<h2>Separadas para doar, vender ou consertar</h2><div class="grid">${out.map((i) => card(i, 'back', 'Tocar para devolver ao armário')).join('')}</div>` : ''}`;
+        return `<li><button type="button" class="card" data-act="edit" data-id="${esc(i.id)}" aria-label="Editar ${esc(i.name)}"><span class="thumb">${pic(i)}</span></button><div><h3>${esc(i.name)}</h3><small>${worn ? `Último uso em ${esc(fFull(worn))}` : 'Sem uso desde que entrou no app'}${off ? '. Fora do clima desta semana' : ''}</small></div><p class="n">${days}<small>dias</small></p>
+        <div class="row">${p ? `<span>Já está no look de ${p === today ? 'hoje' : esc(fDay(p))}</span>` : `<button type="button" class="main" data-act="rescue" data-id="${esc(i.id)}">Usar nesta semana</button>`}<button type="button" data-act="combine" data-id="${esc(i.id)}">Ver combinações</button><button type="button" class="link" data-act="out" data-id="${esc(i.id)}">Separar para sair</button></div></li>`; }).join('')}</ul>` : '<p class="none-idle">Nada parado nesse período. Tudo o que está no armário está em uso.</p>'}
+      ${out.length ? `<h2>Separadas para doar, vender ou consertar</h2></div><div class="grid">${out.map((i) => card(i, 'back', 'Tocar para devolver ao armário')).join('')}</div>` : '</div>'}`;
   }
 
   // ---- janelas ----
   function open(title, html) {
+    const t = $('toast'); if (dlg.contains(t)) document.body.append(t);
+    delete dlg.dataset.day;
     dlg.innerHTML = `<div class="head"><h2 id="dlg-t">${esc(title)}</h2><button type="button" class="x" data-act="close" aria-label="Fechar">×</button></div>${html}`;
     if (!dlg.open) dlg.showModal();
+    if (t.className) dlg.append(t);
     dlg.scrollTop = 0;
   }
-  dlg.addEventListener('close', () => { queue = []; draft = null; });
+  dlg.addEventListener('close', () => { queue = []; draft = null; delete dlg.dataset.day; document.body.append($('toast')); });
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
 
   function openSwap(date, cat) {
     const p = S.plans[date], cur = p.ids.map(byId).find((i) => i?.cat === cat), ctx = ctxOf(date);
@@ -173,7 +246,7 @@
       const ctx = ctxOf(date), b = items.filter((i) => !i.out && i.cat === 'bottom').sort((x, y) => E.scoreItem(y, ctx) + E.harmony(y, n) - E.scoreItem(x, ctx) - E.harmony(x, n))[0];
       if (b) parts.push(b);
     }
-    dlg.close();
+    if (date === today) dlg.close(); else openDay(date);
     undoable('Look alterado e fixado.', () => { S.plans[date] = { ...S.plans[date], ids: parts.map((i) => i.id), locked: true }; commit(); });
   }
 
@@ -187,13 +260,14 @@
     draft = it ? { ...it, isNew: false } : { isNew: true, kind: 'camiseta', color: 'preto', warm: 1, styles: ['casual'], rain: false, name: '' };
     const d = draft, last = it ? E.lastWorn(S.log)(it) : '';
     open(it ? 'Editar peça' : 'Adicionar roupa', `<form class="f" data-form="item">
-      <div class="all photo"><span class="thumb" id="prev">${pic(d)}</span><label for="ph">Foto<input id="ph" type="file" accept="image/*"${it ? '' : ' multiple'}><small id="ph-s" role="status">${it ? 'Escolha outra para substituir.' : 'Pode escolher várias: abro uma ficha para cada.'}</small></label></div>
+      <label class="all photo" for="ph"><span class="thumb" id="prev">${pic(d)}</span><span><b>${d.photo ? 'Trocar foto' : 'Escolher foto'}</b><small id="ph-s" role="status">${it ? 'Use um fundo liso para o recorte ficar limpo.' : 'Pode escolher várias: abro uma ficha para cada. Fundo liso dá o melhor recorte.'}</small></span><input id="ph" type="file" accept="image/*"${it ? '' : ' multiple'}></label>
+      <label class="ck all" for="i-cut" id="cut-row" hidden><input id="i-cut" type="checkbox" checked>Tirar o fundo da foto</label>
       <label for="i-k">Tipo<select id="i-k">${kindOpts(d.kind)}</select></label><label for="i-c">Cor principal<select id="i-c">${opts(COLORS, d.color)}</select></label>
       <label class="all" for="i-n">Nome<input id="i-n" maxlength="60" value="${esc(d.name)}" placeholder="Se deixar vazio, uso tipo e cor"></label>
       <label for="i-w">Peso<select id="i-w">${opts(WARM, d.warm)}</select></label><label for="i-l">Último uso, se lembrar<input id="i-l" type="date" max="${today}" value="${last || ''}"></label>
       <fieldset class="all"><legend>Serve para</legend>${Object.entries(OCCASIONS).map(([k, l]) => `<label class="ck" for="s-${k}"><input id="s-${k}" type="checkbox"${d.styles.includes(k) ? ' checked' : ''}>${l}</label>`).join('')}<p class="bad" id="i-err" role="alert"></p></fieldset>
       <label class="ck all" for="i-r"><input id="i-r" type="checkbox"${d.rain ? ' checked' : ''}>Aguenta chuva</label>
-      <div class="all row"><button class="main" id="i-save">Salvar</button>${it ? '<button type="button" class="link" data-act="del">Excluir peça</button>' : ''}</div></form>`);
+      <div class="all row"><button class="main" id="i-save">Salvar</button>${it ? `<button type="button" data-act="combine" data-id="${esc(it.id)}">Ver combinações</button>` : ''}${it ? '<button type="button" class="link" data-act="del">Excluir peça</button>' : ''}</div></form>`);
   }
   function applyKind(k) {
     const d = KINDS[k]; $('i-w').value = d.warm; $('i-r').checked = !!d.rain;
@@ -208,9 +282,44 @@
       const r = Math.min(1, 800 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
       c.width = Math.max(1, Math.round(img.naturalWidth * r)); c.height = Math.max(1, Math.round(img.naturalHeight * r));
       const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
-      return { photo: c.toDataURL('image/jpeg', 0.82), color: mainColor(g, c.width, c.height) };
+      const color = mainColor(g, c.width, c.height);
+      return { raw: c.toDataURL('image/jpeg', 0.82), color, clean: cutout(g, c.width, c.height) };
     } finally { URL.revokeObjectURL(url); }
   }
+  // Tira o fundo quando ele é liso: parte das bordas e apaga o que tem a mesma cor, até encontrar a roupa.
+  // Devolve null quando não dá para confiar no resultado; aí vale a foto inteira.
+  function cutout(g, w, h) {
+    const im = g.getImageData(0, 0, w, h), p = im.data, N = w * h, edge = [];
+    for (let x = 0; x < w; x++) edge.push(x, (h - 1) * w + x);
+    for (let y = 0; y < h; y++) edge.push(y * w, y * w + w - 1);
+    const med = [0, 1, 2].map((k) => { const v = edge.map((i) => p[i * 4 + k]).sort((a, b) => a - b); return v[v.length >> 1]; });
+    const far = (i) => Math.abs(p[i * 4] - med[0]) + Math.abs(p[i * 4 + 1] - med[1]) + Math.abs(p[i * 4 + 2] - med[2]);
+    const step = (a, b) => Math.abs(p[a * 4] - p[b * 4]) + Math.abs(p[a * 4 + 1] - p[b * 4 + 1]) + Math.abs(p[a * 4 + 2] - p[b * 4 + 2]);
+    if (edge.filter((i) => far(i) < 70).length < edge.length * 0.8) return null;
+    const bg = new Uint8Array(N), q = new Int32Array(N); let a = 0, b = 0;
+    for (const i of edge) if (!bg[i] && far(i) < 70) { bg[i] = 1; q[b++] = i; }
+    const near = (i, fn) => { const x = i % w; if (x) fn(i - 1); if (x < w - 1) fn(i + 1); if (i >= w) fn(i - w); if (i < N - w) fn(i + w); };
+    while (a < b) { const i = q[a++]; near(i, (n) => { if (!bg[n] && (far(n) < 26 || (far(n) < 110 && step(i, n) < 14))) { bg[n] = 1; q[b++] = n; } }); }
+    // descarta migalhas soltas: fica só o que tem ao menos 4% da maior parte
+    const id = new Int32Array(N), size = [0];
+    for (let s = 0; s < N; s++) {
+      if (bg[s] || id[s]) continue; const k = size.length; let n = 0; a = b = 0; q[b++] = s; id[s] = k;
+      while (a < b) { const i = q[a++]; n++; near(i, (m) => { if (!bg[m] && !id[m]) { id[m] = k; q[b++] = m; } }); }
+      size.push(n);
+    }
+    const big = Math.max(...size), keep = (i) => !bg[i] && size[id[i]] >= big * 0.04;
+    let x0 = w, x1 = 0, y0 = h, y1 = 0, area = 0;
+    for (let i = 0; i < N; i++) if (keep(i)) { const x = i % w, y = (i / w) | 0; area++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (area < N * 0.06 || area > N * 0.92 || area < (x1 - x0) * (y1 - y0) * 0.25) return null;
+    for (let i = 0; i < N; i++) { // contorno suave de um pixel
+      if (!keep(i)) { p[i * 4 + 3] = 0; continue; }
+      let out = 0; near(i, (n) => { if (bg[n]) out++; }); if (out) p[i * 4 + 3] = 255 - out * 70;
+    }
+    const c = document.createElement('canvas'), m = 4; c.width = x1 - x0 + 1 + 2 * m; c.height = y1 - y0 + 1 + 2 * m;
+    c.getContext('2d').putImageData(im, m - x0, m - y0, x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+    return c.toDataURL('image/webp', 0.85);
+  }
+  function usePhoto() { const on = !!draft.clean && $('i-cut').checked; draft.photo = on ? draft.clean : draft.raw; draft.cut = on; $('prev').innerHTML = pic(draft); }
   // Cor mais comum no centro da foto, onde a roupa costuma estar. É só um palpite.
   function mainColor(g, w, h) {
     const x = w * 0.35 | 0, y = h * 0.35 | 0, p = g.getImageData(x, y, Math.max(1, w * 0.3 | 0), Math.max(1, h * 0.3 | 0)).data, votes = {};
@@ -225,8 +334,8 @@
     const me = draft, st = $('ph-s'); st.textContent = 'Preparando a foto…'; $('i-save').disabled = true;
     try {
       const r = await readPhoto(file); if (draft !== me) return;
-      draft.photo = r.photo; $('i-c').value = r.color; $('prev').innerHTML = pic(draft);
-      st.textContent = `Cor sugerida pela foto: confira.${queue.length ? ` Faltam mais ${queue.length}.` : ''}`;
+      Object.assign(draft, { raw: r.raw, clean: r.clean }); $('i-c').value = r.color; $('i-cut').checked = true; $('cut-row').hidden = !r.clean; usePhoto();
+      st.textContent = `Cor sugerida pela foto: confira.${r.clean ? '' : ' O fundo não é liso, então mantive a foto inteira.'}${queue.length ? ` Faltam mais ${queue.length}.` : ''}`;
     } catch { if (draft === me) st.innerHTML = '<span class="bad">Não consegui abrir essa foto. Use JPG, PNG ou WebP.</span>'; }
     if (draft === me) $('i-save').disabled = false;
   }
@@ -234,7 +343,7 @@
     const styles = Object.keys(OCCASIONS).filter((k) => $(`s-${k}`).checked);
     if (!styles.length) { $('i-err').textContent = 'Marque ao menos uma ocasião.'; return; }
     const kind = $('i-k').value, color = $('i-c').value, lw = $('i-l').value || null;
-    const { isNew, example, ...base } = draft;
+    const { isNew, example, raw, clean, ...base } = draft;
     const it = { ...base, id: base.id || uid(), added: base.added || today, kind, cat: KINDS[kind].cat, color, warm: +$('i-w').value, styles, rain: $('i-r').checked, lastWorn: base.lastWorn || null,
       name: $('i-n').value.trim() || `${KINDS[kind].label} ${COLORS[color].label.toLowerCase()}` };
     if (isNew) { it.lastWorn = lw; items.push(it); } else {
@@ -265,7 +374,7 @@
       const l = await Weather.findCity(name); if (run !== wxRun) return;
       wxMsg = ''; render();
       if (l.length === 1) return setCity(l[0]);
-      open('Qual delas?', `<div style="display:grid;gap:8px">${l.map((c, i) => `<button type="button" data-act="city" data-n="${i}">${esc(c.name)}</button>`).join('')}</div>`); dlg.cities = l;
+      open('Qual delas?', `<div class="days">${l.map((c, i) => `<button type="button" data-act="city" data-n="${i}">${esc(c.name)}</button>`).join('')}</div>`); dlg.cities = l;
     } catch (e) { if (run === wxRun) { wxMsg = e.message; render(); } }
   }
   function setCity(c) { S.city = c; S.weather = {}; if (dlg.open) dlg.close(); commit(); refreshWx(); }
@@ -282,10 +391,10 @@
       const good = j.items.filter((i) => i && typeof i.id === 'string' && KINDS[i.kind]).map((i) => ({
         id: i.id, name: String(i.name).slice(0, 60), kind: i.kind, cat: KINDS[i.kind].cat, color: COLORS[i.color] ? i.color : 'preto', warm: [0, 1, 2, 3].includes(i.warm) ? i.warm : KINDS[i.kind].warm,
         styles: (Array.isArray(i.styles) ? i.styles : []).filter((s) => OCCASIONS[s]), rain: !!i.rain, lastWorn: isDate(i.lastWorn) ? i.lastWorn : null, added: isDate(i.added) ? i.added : today, out: !!i.out, example: !!i.example,
-        ...(/^data:image\/(jpeg|png|webp);base64,/.test(i.photo) ? { photo: i.photo } : {}) }));
+        ...(/^data:image\/(jpeg|png|webp);base64,/.test(i.photo) ? { photo: i.photo, cut: !!i.cut } : {}) }));
       const s = j.state || {}, dated = (o, f) => Object.fromEntries(Object.entries(o || {}).filter(([d, x]) => isDate(d) && f(x)));
       const strs = (a) => Array.isArray(a) && a.every((x) => typeof x === 'string');
-      const next = { ...fresh(), limit: +s.limit || 60, log: dated(s.log, strs), plans: dated(s.plans, (p) => p && strs(p.ids)),
+      const next = { ...fresh(), limit: +s.limit || 60, saved: (Array.isArray(s.saved) ? s.saved : []).filter(strs), log: dated(s.log, strs), plans: dated(s.plans, (p) => p && strs(p.ids)),
         weather: dated(s.weather, (w) => w && [w.min, w.max, w.rain].every(Number.isFinite)),
         events: (Array.isArray(s.events) ? s.events : []).filter((e) => e && isDate(e.date) && OCCASIONS[e.occasion]).map((e) => ({ ...e, id: String(e.id), title: String(e.title), time: String(e.time || '') })),
         city: s.city && Number.isFinite(s.city.lat) && Number.isFinite(s.city.lon) ? { name: String(s.city.name), lat: s.city.lat, lon: s.city.lon } : null };
@@ -299,6 +408,15 @@
     'new-item': () => openItem(),
     edit: ({ id }) => openItem(byId(id)),
     del: () => { const id = draft.id, n = draft.name; dlg.close(); undoable(`${n} excluída.`, () => { items = items.filter((i) => i.id !== id); Store.delItem(id).catch(fail); commit(); }); },
+    day: ({ date }) => openDay(date),
+    occ: ({ occ }) => { idea.occasion = occ; render(); },
+    base: ({ id }) => { idea.base = id; const b = byId(id); if (b && (idea.occasion === 'salvos' || !b.styles.includes(idea.occasion))) idea.occasion = b.styles[0] || 'casual'; render(); },
+    combine: ({ id }) => { if (dlg.open) dlg.close(); act.base({ id }); location.hash = 'combinar'; },
+    more: () => { suggest(true); render(); },
+    save: ({ n }) => { const ids = shown[n], k = keyOf(ids), on = S.saved.some((s) => keyOf(s) === k); S.saved = on ? S.saved.filter((s) => keyOf(s) !== k) : [...S.saved, [...ids]]; saveMeta(); render(); toast(on ? 'Look tirado dos salvos.' : 'Look salvo.'); },
+    wear: ({ n }) => openWear(shown[n]),
+    'wear-on': ({ date }) => { const ids = [...dlg.wear]; dlg.close(); undoable(`Look marcado para ${date === today ? 'hoje' : fDay(date)}.`, () => { S.plans[date] = { ...S.plans[date], ids, base: keyOf(ids.filter((id) => !['layer', 'extra'].includes(byId(id).cat))), locked: true }; commit(); }); },
+    cat: ({ cat }) => { filter.cat = cat; document.querySelectorAll('.chips button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.cat === cat)); $('grid').innerHTML = closetGrid(); },
     swap: ({ date, cat }) => openSwap(date, cat),
     choose: ({ id }) => choose(id),
     wx: ({ date }) => openWx(date),
@@ -350,7 +468,8 @@
   document.addEventListener('input', (e) => { if (e.target.id === 'q') { filter.q = e.target.value; $('grid').innerHTML = closetGrid(); } });
   document.addEventListener('change', async (e) => {
     const t = e.target;
-    if (t.id === 'fcat' || t.id === 'fcor') { filter[t.id === 'fcat' ? 'cat' : 'color'] = t.value; $('grid').innerHTML = closetGrid(); }
+    if (t.id === 'i-cut') usePhoto();
+    if (t.id === 'fcor') { filter.color = t.value; $('grid').innerHTML = closetGrid(); }
     if (t.id === 'limit') { S.limit = +t.value; commit(); $('limit').focus(); }
     if (t.dataset.ev) { S.events.find((x) => x.id === t.dataset.ev).occasion = t.value; const id = t.id; commit(); $(id)?.focus(); }
     if (t.id === 'i-k') { applyKind(t.value); redraw(); }
