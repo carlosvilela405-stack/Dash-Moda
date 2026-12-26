@@ -41,6 +41,7 @@ Fotos e agenda ficam só no navegador (IndexedDB) e não passam de um aparelho p
 - `js/art.js`: desenhos; `js/demo.js`: exemplos
 - `js/site.js` e `css/site.css`: página de vendas
 - `sw.js`: abre o app sem internet. Ao criar um arquivo novo do app, inclua-o na lista `FILES`
+- Ao mudar CSS ou JS, troque o `?v=2` das páginas HTML pelo número seguinte, para o navegador não misturar versões
 
 Testes (Node 22 ou mais novo):
 
