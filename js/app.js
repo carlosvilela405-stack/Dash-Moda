@@ -81,24 +81,29 @@
     const y = E.addDays(today, -1), yp = S.past;
     const ask = S.past?.date === y && !S.log[y] && S.dismissed !== y && yp.ids.every(byId)
       ? `<div class="bar"><p>Ontem você usou <b>${esc(yp.ids.map((id) => byId(id).name).join(', '))}</b>?</p><button type="button" data-act="past-yes">Usei</button><button type="button" class="link" data-act="past-no">Não usei</button></div>` : '';
-    return ask + cityBar() + `<div class="rail" tabindex="0" role="group" aria-label="Looks dos próximos 7 dias">${E.week(today).map(vDay).join('')}</div>`;
+    const html = ask + vDay(today) + `<h2 class="next">Próximos dias</h2>` + cityBar() + `<div class="rail" tabindex="0" role="group" aria-label="Looks dos próximos dias">${E.week(today).slice(1).map(vDay).join('')}</div>`;
+    seen = Object.fromEntries(E.week(today).map((d) => [d, S.plans[d].ids]));
+    return html;
   }
+  let seen = {}; // o que já estava na tela: só a peça nova se anima
   function vDay(d) {
+    const now = d === today;
     const p = S.plans[d], parts = p.ids.map(byId).filter(Boolean), wx = S.weather[d], evs = E.eventsOn(S.events, d), need = needOf(d), worn = !!S.log[d];
     const slot = (cat, empty) => {
       const i = parts.find((x) => x.cat === cat), a = `data-date="${d}" data-cat="${cat}"${worn ? ' disabled' : ''}`;
-      return i ? `<button type="button" class="pc p-${cat}" data-act="swap" ${a} aria-label="${esc(i.name)}, trocar" title="${esc(i.name)}">${pic(i)}</button>`
+      return i ? `<button type="button" class="pc p-${cat}${seen[d] && !seen[d].includes(i.id) ? ' new' : ''}" data-act="swap" ${a} aria-label="${esc(i.name)}, trocar" title="${esc(i.name)}">${pic(i)}</button>`
         : `<button type="button" class="pc none p-${cat}" data-act="swap" ${a}>${empty}</button>`;
     };
     const dress = parts.some((x) => x.cat === 'dress'), al = worn ? [] : E.lookAlerts(parts, need);
-    return `<article class="day${d === today ? ' today' : ''}"><div class="date"><b>${d === today ? 'Hoje' : esc(short(d))}</b><small>${esc(fDate(d))}</small></div>${HOOK}
+    return `<article class="${now ? 'today' : 'day'}">${now ? '' : `<div class="date"><b>${esc(short(d))}</b><small>${esc(fDate(d))}</small></div>${HOOK}`}
       <div class="look">${dress ? slot('dress') : slot('top', 'Parte de cima') + slot('bottom', 'Parte de baixo')}${slot('layer', need.layer ? 'Pôr casaco' : 'Sem casaco')}${slot('shoes', 'Calçado')}${slot('extra', 'Acessório')}</div>
+      ${now ? `<div class="info"><div class="date"><h2>Hoje, ${esc(fDay(d))}</h2><small>${esc(fFull(d))}</small></div><p class="names">${esc(new Intl.ListFormat('pt-BR').format(parts.map((i) => i.name)))}</p>` : ''}
       <button type="button" class="wx" data-act="wx" data-date="${d}" aria-label="Ajustar clima">${Art.weather(wx?.kind)}<div>${wx ? `<b>${wx.min}° a ${wx.max}°</b><br><span>${wx.rain}% de chuva${wx.src === 'manual' ? ', ajustado' : ''}</span>` : '<b>Sem previsão</b><br><span>Informar o clima</span>'}</div></button>
       <ul class="ev">${evs.map((e) => `<li>${e.time ? `<b>${esc(e.time)}</b> ` : ''}${esc(e.title)}</li>`).join('') || '<li class="small">Agenda livre</li>'}</ul>
       ${al.map((a) => `<p class="warn">${esc(a)}</p>`).join('')}
       <div class="acts">${worn ? '<button type="button" class="on wide" data-act="worn">Usado hoje. Desfazer</button>' : `
         <button type="button" data-act="another" data-date="${d}">Outro look</button><button type="button" class="${p.locked ? 'on' : ''}" aria-pressed="${!!p.locked}" data-act="lock" data-date="${d}">${p.locked ? 'Fixado' : 'Fixar'}</button>
-        ${d === today && parts.length ? '<button type="button" class="main wide" data-act="worn">Usei este look</button>' : ''}`}</div></article>`;
+        ${d === today && parts.length ? '<button type="button" class="main wide" data-act="worn">Usei este look</button>' : ''}`}</div>${now ? '</div>' : ''}</article>`;
   }
 
   // ---- armário ----
@@ -358,7 +363,7 @@
       undoable(`${got.length} ${got.length === 1 ? 'compromisso importado' : 'compromissos importados'}. Confira as ocasiões.`, () => { S.events = [...S.events.filter((x) => !ids.has(x.id)), ...got]; commit(); });
     }
   });
-  window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); view.focus({ preventScroll: true }); });
+  window.addEventListener('hashchange', () => { seen = {}; render(); window.scrollTo(0, 0); view.focus({ preventScroll: true }); });
 
   // Guarda o look de ontem antes de a semana andar.
   function rollover() {
@@ -372,5 +377,6 @@
     if (got.meta) { items = got.items; S = { ...fresh(), ...got.meta }; rollover(); }
     else { const d = Demo(today); items = d.items; S = { ...fresh(), events: d.events, weather: d.weather }; replan(); await Store.replace(items, S).catch(fail); }
     replan(); saveMeta(); render(); refreshWx();
+    if (window.isSecureContext && location.protocol !== 'file:' && 'serviceWorker' in navigator && !framed) navigator.serviceWorker.register('sw.js').catch(() => {});
   })();
 })();

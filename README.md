@@ -1,10 +1,16 @@
-# Dash-Moda: armário cápsula
+# Dash Moda: armário cápsula
 
-Painel que guarda as fotos das suas roupas, monta looks para 7 dias conforme a previsão do tempo e a agenda, e mostra o que está parado.
+App que guarda as fotos das suas roupas, monta looks para 7 dias conforme a previsão do tempo e a agenda, e mostra o que está parado.
 
 ## Usar
 
-Abra `index.html` no navegador. Não há instalação nem servidor.
+`index.html` é a página de vendas e `app.html` é o app. Abra no navegador: não há instalação nem servidor.
+
+## Vender
+
+Preencha `js/config.js` com preço, condição, link de pagamento (https) e e-mail de contato. Preço e botão de compra só aparecem na página com preço e link preenchidos. O pagamento não bloqueia o app: `app.html` continua aberto para quem tiver o endereço.
+
+Antes de cobrar, contrate o plano comercial da Open-Meteo ou troque o serviço em `js/weather.js`: o plano gratuito é só para uso não comercial. Se mudar de endereço, atualize `og:image` em `index.html`.
 
 ## Publicar no GitHub Pages
 
@@ -33,6 +39,8 @@ Fotos e agenda ficam só no navegador (IndexedDB) e não passam de um aparelho p
 - `js/engine.js`: regras, sem interface
 - `js/app.js`: telas; `js/store.js`: gravação; `js/weather.js`: previsão
 - `js/art.js`: desenhos; `js/demo.js`: exemplos
+- `js/site.js` e `css/site.css`: página de vendas
+- `sw.js`: abre o app sem internet. Ao criar um arquivo novo do app, inclua-o na lista `FILES`
 
 Testes (Node 22 ou mais novo):
 

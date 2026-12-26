@@ -2,31 +2,90 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Armário cápsula</title>
-<meta name="claude:search" content="Painel de armário cápsula em português. A pessoa guarda fotos das roupas, recebe looks para sete dias conforme a previsão do tempo e a agenda, troca peças e vê o que está parado sem uso. Visual de arara de roupas, em vinho e rosa. Também chamado de guarda-roupa virtual, closet digital ou planejador de looks.">
+<script>if(/^#(semana|armario|agenda|paradas)$/.test(location.hash))location.replace('app.html'+location.hash)</script>
+<title>Dash Moda: seus looks da semana, pelo clima e pela agenda</title>
+<meta name="description" content="Fotografe suas roupas e receba looks prontos para sete dias, escolhidos pela previsão do tempo e pelos seus compromissos. Funciona no navegador, sem cadastro.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500&family=Figtree:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="css/style.css">
+<meta name="theme-color" content="#f6cfda">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:title" content="Dash Moda: abra o armário já sabendo o que vestir">
+<meta property="og:description" content="Looks prontos para sete dias, com as roupas que você já tem, pelo clima e pela sua agenda.">
+<meta property="og:image" content="https://carlosvilela405-stack.github.io/Dash-Moda/img/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/site.css">
 </head>
 <body>
-<header>
-  <div class="wrap top">
-    <h1 id="title">Looks da semana</h1>
-    <button id="add" class="hot" data-act="new-item">Adicionar roupa</button>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<header id="nav"><div class="wrap">
+  <a class="brand" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 14v-2c0-2 3.5-2.3 3.5-5S13 3.5 12.500 7M16 14 3 24.5h26Z"/></svg>Dash Moda</a>
+  <nav aria-label="Seções"><a href="#sete-dias">Sete dias</a><a href="#paradas-no-armario">Peças paradas</a><a href="#perguntas">Perguntas</a></nav>
+  <a class="btn" href="app.html">Abrir o app</a>
+</div></header>
+
+<main id="conteudo">
+<section class="hero" id="hero">
+  <div class="rain" aria-hidden="true"></div>
+  <div class="wrap copy">
+    <h1>Abra o armário já sabendo o que vestir</h1>
+    <p>O Dash Moda guarda as fotos das suas roupas e monta o look de cada dia pelo clima e pela sua agenda.</p>
+    <div class="cta"><a class="btn big" href="app.html">Experimentar grátis</a><span>No navegador, sem cadastro</span></div>
   </div>
-  <nav class="wrap" aria-label="Seções">
-    <a href="#semana">Semana</a><a href="#armario">Armário</a><a href="#agenda">Agenda</a><a href="#paradas">Paradas <b id="idle-n"></b></a>
-  </nav>
-</header>
-<div id="notice" class="wrap"></div>
-<main id="view" class="wrap" tabindex="-1"><p>Abrindo o armário…</p></main>
-<dialog id="dlg" aria-labelledby="dlg-t"></dialog>
-<div id="toast" role="status" aria-live="polite"></div>
-<script src="js/engine.js"></script>
-<script src="js/art.js"></script>
-<script src="js/store.js"></script>
-<script src="js/weather.js"></script>
-<script src="js/demo.js"></script>
-<script src="js/app.js"></script>
+  <div class="stage" id="stage" aria-hidden="true"></div>
+  <form class="floor" id="demo" aria-label="Demonstração: mude o dia e veja o look">
+    <div class="wrap">
+      <label class="temp" for="t"><span>Máxima do dia <output id="t-o" for="t">24°</output></span><input id="t" type="range" min="8" max="36" value="24"></label>
+      <fieldset class="seg"><legend>Compromisso</legend><div>
+        <label><input type="radio" name="oc" value="trabalho" checked><span>Trabalho</span></label><label><input type="radio" name="oc" value="festa"><span>Festa</span></label><label><input type="radio" name="oc" value="casual"><span>Casual</span></label><label><input type="radio" name="oc" value="esporte"><span>Esporte</span></label></div></fieldset>
+      <label class="switch"><input type="checkbox" id="wet"><i></i><span>Vai chover</span></label>
+      <p id="result" role="status" aria-live="polite"></p>
+    </div>
+  </form>
+</section>
+
+<section class="week" id="sete-dias"><div class="pin">
+  <div class="wrap head"><h2>A semana inteira pendurada antes de segunda chegar</h2><p>Cada dia recebe um look para o compromisso mais exigente, com o peso certo para a temperatura e sem repetir a mesma roupa toda hora.</p></div>
+  <div class="track" id="track" tabindex="0" role="group" aria-label="Exemplo de sete dias de looks"></div>
+</div></section>
+
+<section class="idle" id="paradas-no-armario"><div class="wrap">
+  <div class="head"><h2>Aquela peça esquecida volta a sair de casa</h2><p>O app conta há quantos dias cada roupa está parada e encontra um dia da semana em que ela funciona. Escolha uma:</p></div>
+  <div class="rescue"><div class="tags" id="tags" role="group" aria-label="Peças paradas de exemplo"></div><div class="answer" id="answer" role="status" aria-live="polite"></div></div>
+</div></section>
+
+<section class="start"><div class="wrap">
+  <h2>Três passos e o armário trabalha por você</h2>
+  <div class="cols">
+    <ol>
+      <li><h3>Fotografe suas roupas</h3><p>Envie várias fotos de uma vez. O app sugere a cor e você confirma o tipo de cada peça.</p></li>
+      <li><h3>Informe a cidade e a agenda</h3><p>A previsão chega sozinha. Os compromissos podem vir do Google Agenda, Apple ou Outlook, por arquivo .ics.</p></li>
+      <li><h3>Vista, troque ou fixe</h3><p>Não gostou de uma peça? Toque nela e escolha outra. Marque o que usou e o app aprende o que está parado.</p></li>
+    </ol>
+    <figure><img class="desk" src="img/app-desktop.webp" width="1280" height="860" alt="Tela da semana no Dash Moda, com o look de hoje em destaque e os próximos dias na arara" loading="lazy"><img class="phone" src="img/app-celular.webp" width="390" height="800" alt="A mesma tela no celular" loading="lazy"></figure>
+  </div>
+</div></section>
+
+<section class="faq" id="perguntas"><div class="wrap">
+  <h2>Perguntas frequentes</h2>
+  <div>
+    <details open><summary>Preciso comprar roupa nova?</summary><p>Não. Os looks usam somente as peças que você cadastrou. Com algumas partes de cima, de baixo e calçados já dá para começar.</p></details>
+    <details><summary>Minhas fotos vão para a internet?</summary><p>Não. As fotos e a agenda ficam guardadas no navegador do seu aparelho. Só a cidade é enviada, ao serviço de previsão do tempo.</p></details>
+    <details><summary>Funciona no celular?</summary><p>Sim. Abra pelo navegador e, se quiser, adicione à tela inicial para usar como aplicativo.</p></details>
+    <details><summary>E sem internet?</summary><p>Depois do primeiro acesso, seu armário e seus looks abrem sem conexão. A previsão atualiza quando a internet voltar.</p></details>
+    <details><summary>Posso usar em dois aparelhos?</summary><p>Cada aparelho tem o próprio armário. Para levar tudo de um para outro, baixe a cópia em Armário e restaure no segundo. Não há sincronização automática.</p></details>
+  </div>
+</div></section>
+
+<section class="close" id="comecar"><div class="wrap">
+  <div><h2>Comece pelo look de amanhã</h2><p id="offer">O app abre com roupas de exemplo. Quando quiser, troque pelas suas.</p></div>
+  <div class="cta" id="buy"><a class="btn big" href="app.html">Experimentar grátis</a></div>
+</div></section>
+</main>
+<footer><div class="wrap"><span>Dash Moda</span><a href="privacidade.html">Privacidade</a><a id="mail" hidden>Falar com a gente</a></div></footer>
+<noscript><style>.stage,.floor,.track,.rescue{display:none!important}</style></noscript>
+<script src="js/config.js"></script><script src="js/engine.js"></script><script src="js/art.js"></script><script src="js/demo.js"></script><script src="js/site.js"></script>
 </body>
 </html>

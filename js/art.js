@@ -1,38 +1,67 @@
-// Desenhos usados quando a peça ainda não tem foto, e ícones de clima.
+// Desenhos usados quando a peça ainda não tem foto, cabides e ícones de clima.
 (function () {
-  const TOP = 'M34 14 14 24 5 50l15 6 4-10v60h52V46l4 10 15-6-9-26-20-10q-16 12-32 0Z';
-  const LONG = 'M35 13 17 22 5 90l14 4 9-40v52h44V54l9 40 14-4-12-68-18-9q-15 10-30 0Z';
-  const COAT = 'M35 9 17 18 6 88l13 4 7-36-3 58h54l-3-58 7 36 13-4-11-70-18-9-15 8Z';
-  const ln = (d) => `<path d="${d}" fill="none" stroke="#000" stroke-opacity=".28" stroke-width="2" stroke-linecap="round"/>`;
+  // Tecidos e luz: um só <defs> na página, compartilhado por todos os desenhos.
+  const DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <linearGradient id="a-vol"><stop offset="0" stop-color="#000" stop-opacity=".26"/><stop offset=".2" stop-color="#000" stop-opacity=".03"/><stop offset=".38" stop-color="#fff" stop-opacity=".2"/><stop offset=".62" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>
+    <linearGradient id="a-top" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></linearGradient>
+    <linearGradient id="a-silk" x2="1" y2=".5"><stop offset=".1" stop-color="#fff" stop-opacity="0"/><stop offset=".3" stop-color="#fff" stop-opacity=".34"/><stop offset=".42" stop-color="#fff" stop-opacity="0"/><stop offset=".6" stop-color="#fff" stop-opacity=".22"/><stop offset=".72" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <pattern id="a-knit" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 0l2 2.6L4 0M0 4l2 2.6L4 4M0-4l2 2.6L4-4" fill="none" stroke="#000" stroke-opacity=".2" stroke-width=".9"/></pattern>
+    <pattern id="a-twill" width="2" height="2" patternUnits="userSpaceOnUse"><path d="M-.5.5l1-1M0 2l2-2M1.5 2.5l1-1" stroke="#fff" stroke-opacity=".22" stroke-width=".5"/></pattern>
+    <pattern id="a-wool" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 1l1.2.6M3 0l.8 1M2 3l1.3-.5M4 4l.8.5M.5 4l.7-.8" stroke="#fff" stroke-opacity=".2" stroke-width=".6"/><path d="M1.6 1.8l.9.5M3.6 2.4l.9-.4M2.4 4.6l.7-.5" stroke="#000" stroke-opacity=".28" stroke-width=".6"/></pattern>
+    <pattern id="a-print" width="19" height="19" patternUnits="userSpaceOnUse"><g fill="#fff5ee"><circle cx="5" cy="2.7" r="2"/><circle cx="7.3" cy="4.4" r="2"/><circle cx="6.4" cy="7" r="2"/><circle cx="3.6" cy="7" r="2"/><circle cx="2.7" cy="4.4" r="2"/></g><circle cx="5" cy="5" r="1.3" fill="#eebb34"/><g fill="#7c1f3d"><circle cx="14.5" cy="13" r="1.5"/><circle cx="16.2" cy="14.4" r="1.5"/><circle cx="15.5" cy="16.4" r="1.5"/><circle cx="13.4" cy="16.4" r="1.5"/><circle cx="12.8" cy="14.4" r="1.5"/></g><circle cx="14.5" cy="14.8" r="1" fill="#fff5ee"/><path d="M12 4q3-1 4 2-3 1-4-2M3 12q3 0 3 3-3 0-3-3" fill="#3d7a55"/></pattern>
+  </defs></svg>`;
+  if (document.body) document.body.insertAdjacentHTML('afterbegin', DEFS);
+
+  const ln = (d, w = 1, o = 0.32) => `<path d="${d}" fill="none" stroke="#000" stroke-opacity="${o}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const st = (d) => `<path d="${d}" fill="none" stroke="#e9b36a" stroke-width=".7" stroke-dasharray="2 1.2"/>`;
+  const dark = (d, o = 0.42) => `<path d="${d}" fill="#000" opacity="${o}"/>`;
+  const flap = (d) => `<path d="${d}" fill="currentColor"/><path d="${d}" fill="#fff" fill-opacity=".1" stroke="#000" stroke-opacity=".34" stroke-width=".8" stroke-linejoin="round"/>`;
+  const btn = (x, ys, r = 1.2) => ys.map((y) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" fill-opacity=".55" stroke="#000" stroke-opacity=".5" stroke-width=".5"/>`).join('');
+  const folds = ln('M31 60c2 14 0 28-2 40M69 62c-2 13 0 26 2 38M42 70c1 12 0 22-2 34', 1.6, 0.09);
+  const legs = ln('M37 30C34 56 32 84 31 111M63 30C66 56 68 84 69 111', 0.8, 0.26) + ln('M50 42c-3 3-7 4-11 4M50 42c3 3 7 4 11 4', 0.9, 0.2);
+  const LONG = 'M38 13C31 15 24 17 19 21 12 30 8 62 5 94L17 97C20 78 23 62 27 48 28 68 27 90 25 108 41 113 59 113 75 108 73 90 72 68 73 48 77 62 80 78 83 97L95 94C92 62 88 30 81 21 76 17 69 15 62 13Q50 22 38 13Z';
+  const COAT = 'M37 10C30 12 23 15 18 19 11 30 7 62 5 92L17 96C20 78 23 64 26 50 27 72 25 92 23 108 33 112 42 113 50 111 58 113 67 112 77 108 75 92 73 72 74 50 77 64 80 78 83 96L95 92C93 62 89 30 82 19 77 15 70 12 63 10Q50 16 37 10Z';
+  const TROUSER = 'M29 7H71C74 30 78 72 79 112 73 114 64 114 59 112 57 86 54 62 50 42 46 62 43 86 41 112 36 114 27 114 21 112 22 72 26 30 29 7Z';
+  const arm = ln('M27 48C25 38 26 28 29 21M73 48C75 38 74 28 71 21', 0.9, 0.28);
+
+  // tipo: [contorno, detalhes, tecido]
   const S = {
-    camiseta: [TOP, ln('M32 16q18 18 36 0')],
-    camisa: [LONG, ln('M50 24v82M36 14l14 12 14-12M56 50h11') + [38, 54, 70, 86].map((y) => `<circle cx="53.5" cy="${y}" r="1.6" fill="#000" opacity=".4"/>`).join('')],
-    blusa: ['M36 14 20 22 8 58l18 8 2-8-6 48h56l-6-48 2 8 18-8-12-36-16-8-14 20Z', ln('M36 14l14 20 14-20M30 60q20 8 40 0')],
-    trico: [LONG, ln('M34 15q16 14 32 0M28 99h44M37 40v54M50 34v60M63 40v54')],
-    regata: ['M32 10q0 26-14 34v62h64V44Q68 36 68 10h-9q-9 34-18 0Z', ln('M18 98h64')],
-    calca: ['M28 8h44l9 104H57L50 44l-7 68H19Z', ln('M28 17h44M38 19l-7 90M62 19l7 90')],
-    jeans: ['M27 8h46l6 104H57L50 44l-7 68H21Z', ln('M27 17h46M50 17v26M30 19q2 13 13 12M70 19q-2 13-13 12M23 104h20M57 104h20')],
-    saia: ['M32 18h36l20 84q-38 12-76 0Z', ln('M32 27h36M42 30l-10 74M58 30l10 74')],
-    short: ['M26 24h48l10 66H56l-6-34-6 34H16Z', ln('M26 33h48M50 33v22')],
-    legging: ['M31 8h38l4 104H58L50 46l-8 66H27Z', ln('M31 20h38')],
-    vestido: ['M35 6q1 14-3 24l5 18-21 64q34 9 68 0L63 48l5-18q-4-10-3-24h-6q-9 22-18 0Z', ln('M37 48q13 5 26 0M42 54l-9 58M58 54l9 58')],
-    macacao: ['M35 6 22 14l6 34 4 6-6 58h18l6-44 6 44h18l-6-58 4-6 6-34-13-8-15 18Z', ln('M32 52h36M50 24v28')],
-    blazer: [COAT, ln('M35 9l15 52 15-52M50 61v52M29 82h13M58 82h13M35 9l-3 22 8 2M65 9l3 22-8 2')],
-    jaqueta: ['M34 14 16 23 5 86l14 4 8-34v42h46V56l8 34 14-4-11-63-18-9q-16 8-32 0Z', ln('M50 19v79M27 88h46M33 62l10-5M67 62l-10-5')],
-    casaco: [COAT, ln('M35 9l-6 20 21 14 21-14-6-20M50 43v70M28 78h13M59 78h13') + [54, 70, 86].map((y) => `<circle cx="44" cy="${y}" r="2.5" opacity=".4"/><circle cx="56" cy="${y}" r="2.5" opacity=".4"/>`).join('')],
-    capa: ['M50 4Q32 6 32 20L17 26 6 88l13 4 7-34-4 56h56l-4-56 7 34 13-4-11-62-15-6Q68 6 50 4Z', ln('M38 22q12 14 24 0Q60 11 50 11T38 22M50 30v83M30 80h11M59 80h11')],
-    tenis: ['M7 46q14 8 24-6 12 20 34 25 26 3 28 14v9H7Z', '<path d="M5 84h90v7q0 4-5 4H10q-5 0-5-4Z" fill="#fff" stroke="#0004"/>' + ln('M35 52l9-6M43 58l9-6M52 63l8-6')],
-    sapato: ['M7 46q16 6 28 0 14 16 34 21 24 5 24 20H46l-4-4H28v9H7Z', ln('M35 47q-5 14-16 20M42 53q10 0 14 8')],
-    bota: ['M26 10h34v52q32 6 33 28v8H52l-4-5v5H26Z', '<path d="M24 97h70v8H51l-3-4v4H24Z" fill="#000" opacity=".45"/>' + ln('M26 20h34M44 20l-3 34')],
-    sandalia: ['M6 88q24-7 42-7 20 0 32-8 13 3 14 15v7H6Z', '<path d="M14 84Q12 54 30 44q8 20 2 38M52 81q4-22 22-22 10 6 14 16" fill="none" stroke="currentColor" stroke-width="6"/>'],
-    bolsa: ['M14 46h72l7 58q-43 8-86 0Z', '<path d="M32 50V34q0-20 18-20t18 20v16" fill="none" stroke="currentColor" stroke-width="5"/>' + ln('M14 46q36 34 72 0M50 63v9')],
-    cachecol: ['M24 20q26-14 52 0 6 14-6 22l4 66H56l-4-60-14-4-8 46H14l10-56q-8-6 0-14Z', ln('M24 34q26 14 46 8M16 82h16M57 98h17M56 90h17')],
+    camiseta: ['M36 12C31 14 25 16 20 19 13 24 8 38 5 50L20 56 26 42C27 62 26 84 25 106 41 110 59 110 75 106 74 84 73 62 74 42L80 56 95 50C92 38 87 24 80 19 75 16 69 14 64 12 58 21 42 21 36 12Z',
+      dark('M36 12C42 21 58 21 64 12 56 15 44 15 36 12Z', 0.3) + ln('M33 13C40 27 60 27 67 13') + ln('M7.5 45.5L22 51M92.5 45.5L78 51M25.3 102C41 106 59 106 74.7 102', 0.7) + ln('M26 42C25 34 26 26 29 20M74 42C75 34 74 26 71 20', 0.9, 0.24) + folds],
+    camisa: [LONG, dark('M39 12Q50 20 61 12L50 24Z', 0.35) + ln('M47.5 24V111M53 24V111', 0.7) + btn(50.2, [32, 45, 58, 71, 84, 97]) + ln('M58 44h11v11l-5.5 3-5.5-3Z', 0.8) + ln('M6 87l12 3M94 87l-12 3', 0.8) + flap('M38 13L41 8 50 21 42 29Z') + flap('M62 13L59 8 50 21 58 29Z') + arm + folds],
+    blusa: ['M37 12C30 14 24 16 20 20 13 30 9 46 8 60 14 66 22 67 28 65L29 50C30 62 26 84 22 104 40 110 60 110 78 104 74 84 70 62 71 50L72 65C78 67 86 66 92 60 91 46 87 30 80 20 76 16 70 14 63 12L50 34Z',
+      ln('M37 12L50 34 63 12') + ln('M34 13L48.5 37 41 60M66 13L50 36', 0.7) + ln('M29.5 60C42 66 58 66 70.5 60', 0.9) + ln('M36 66C36 80 32 94 30 105M46 66c0 14-1 28-3 41M56 66c1 14 2 28 4 41M65 65c2 14 5 28 7 40', 1.1, 0.14) + ln('M14 40l3 24M20 36l2 30M86 40l-3 24M80 36l-2 30', 0.9, 0.16), 'silk'],
+    trico: ['M36 14C28 16 21 18 17 23 9 34 5 66 4 92 8 97 14 98 18 95L27 56C28 74 27 88 26 98V108Q50 111 74 108V98C73 88 72 74 73 56L82 95C86 98 92 97 96 92 95 66 91 34 83 23 79 18 72 16 64 14 60 7 40 7 36 14Z',
+      dark('M37 13C42 9 58 9 63 13 58 17 42 17 37 13Z', 0.4) + ln('M36 14C41 21 59 21 64 14M34 16C40 26 60 26 66 16') + ln('M26 98Q50 101 74 98', 0.9) + ln([30, 34, 38, 42, 46, 50, 54, 58, 62, 66, 70].map((x) => `M${x} 99.5V109`).join(''), 0.8, 0.24) + ln('M5 85l14.5 3.4M95 85l-14.5 3.4', 0.9) + arm, 'knit'],
+    regata: ['M34 9C35 26 30 36 20 42 23 62 23 84 21 104 40 109 60 109 79 104 77 84 77 62 80 42 70 36 65 26 66 9H58C56 30 44 30 42 9Z', ln('M36 9C37 28 32 39 21.5 45M64 9C63 28 68 39 78.5 45M40 9C42 34 58 34 60 9', 0.7) + ln('M23 66Q50 74 77 66M21.6 98C40 103 60 103 78.4 98', 0.9) + folds],
+    calca: [TROUSER, ln('M28.2 14H71.8M50 14V34q-4 1-5 4', 0.9) + btn(50, [10.6], 1.1) + ln('M31 14.5C32 21 30 26 27 28M69 14.5C68 21 70 26 73 28M35 7.5v7M65 7.5v7', 0.9) + legs],
+    jeans: [TROUSER, ln('M28.2 14H71.8M50 14V34', 0.9) + st('M29 8.2H71M28.4 12.8H71.6M52.5 15V31q0 4-4 6M33 15q1 12 14 11M67 15q-1 12-14 11M23 107.5h18M59 107.5h18') + btn(50, [10.6], 1.4) + '<path d="M34 34C30 55 29 75 28 95 33 75 37 55 40 38ZM66 34C70 55 71 75 72 95 67 75 63 55 60 38Z" fill="#fff" opacity=".17"/>' + legs, 'twill'],
+    saia: ['M33 14H67C70 22 76 26 80 44 86 66 90 84 92 100 64 112 36 112 8 100 10 84 14 66 20 44 24 26 30 22 33 14Z', ln('M31.5 20Q50 23 68.5 20', 0.9) + dark('M37 22C32 48 26 78 22 105L29 107C32 78 36 48 39 22ZM49 23L45 110H54L51 23ZM62 22C66 48 71 78 74 106L80 104C75 78 69 48 64 21.5Z', 0.13), 'silk'],
+    short: ['M28 26H72C75 48 80 72 83 90 74 95 64 95 56 92L50 60 44 92C36 95 26 95 17 90 20 72 25 48 28 26Z', ln('M27 33H73M50 33V58M31 33.5q1 11-6 14M69 33.5q-1 11 6 14M18 85q13 5 27 2M82 85q-13 5-27 2', 0.9)],
+    legging: ['M31 7H69C72 30 70 72 67 113H57C56 90 53 66 50 46 47 66 44 90 43 113H33C30 72 28 30 31 7Z', ln('M30.6 18Q50 22 69.4 18M50 22V46', 0.9) + ln('M33 24C38 50 36 84 36 112M67 24C62 50 64 84 64 112', 0.8, 0.3)],
+    vestido: ['M37 6C38 20 34 28 30 33 33 42 36 48 36 54 30 74 22 94 16 110 38 119 62 119 84 110 78 94 70 74 64 54 64 48 67 42 70 33 66 28 62 20 63 6H58C55 24 45 24 42 6Z', ln('M40.5 6C43 28 57 28 59.5 6', 0.7) + dark('M36 51Q50 55 64 51V56.5Q50 60.5 36 56.5Z', 0.28) + dark('M41 59C36 78 30 98 26 113L34 115C38 96 42 78 45 60ZM55 60C58 78 62 96 66 115L74 113C70 98 64 78 59 59Z', 0.13) + ln('M36 34q5 9 5 17M64 34q-5 9-5 17', 0.8, 0.2), 'silk'],
+    macacao: ['M36 7C30 9 25 11 22 15L27 42C30 46 34 49 34 53 31 72 28 94 27 114H45L50 72 55 114H73C72 94 69 72 66 53 66 49 70 46 73 42L78 15C75 11 70 9 64 7L50 26Z', ln('M36 7L50 26 64 7M50 26V50', 0.9) + dark('M34 50Q50 54 66 50V55Q50 59 34 55Z', 0.28) + ln('M42 60L36 113M58 60L64 113', 0.8, 0.22) + btn(50, [32, 39, 46], 1)],
+    blazer: [COAT, dark('M38 10.4Q50 16 62 10.4L50 62Z', 0.5) + ln('M50 62L48 111', 0.9) + flap('M37 10L29 27 36 31 33 36 50 64C45 42 40 24 37 10Z') + flap('M63 10L71 27 64 31 67 36 50 64C55 42 60 24 63 10Z') + ln('M28 83h13v5h-13ZM59 83h13v5h-13ZM59 47l9-1.6', 0.8) + btn(47, [70, 80], 1.6) + btn(12, [84, 88], 0.8) + btn(88, [84, 88], 0.8) + arm],
+    jaqueta: ['M36 13C29 15 22 17 17 21 10 32 7 60 5 88L17 91C20 75 23 62 27 50V96Q50 99 73 96V50C77 62 80 75 83 91L95 88C93 60 90 32 83 21 78 17 71 15 64 13Q50 21 36 13Z', ln('M27 90Q50 93 73 90M48 23V91M52.5 23V91', 0.9) + st('M28 91.8Q50 94.6 72 91.8M46.6 24V90M54 24V90M27 40H46M54 40H73M32 62L37 89M68 62L63 89M7 82l12 3M93 82l-12 3') + ln('M31 41h13v8l-6.5 4-6.5-4ZM56 41h13v8l-6.5 4-6.5-4Z', 0.9) + btn(50.2, [30, 42, 54, 66, 78, 91], 1.4) + dark('M39 12Q50 20 61 12L50 23Z', 0.4) + flap('M36 13L39 7 50 22 40 31Z') + flap('M64 13L61 7 50 22 60 31Z') + arm, 'twill'],
+    casaco: ['M36 9C29 11 22 14 17 18 9 30 6 62 4 91L17 95C20 78 23 64 26 52 27 76 24 98 21 114 40 119 60 119 79 114 76 98 73 76 74 52 77 64 80 78 83 95L96 91C94 62 91 30 83 18 78 14 71 11 64 9Q50 15 36 9Z', dark('M38 9.6Q50 15 62 9.6L52 45Z', 0.5) + ln('M57 46V116', 0.9) + flap('M36 9L24 26 32 31 29 38 56 52C48 36 40 22 36 9Z') + flap('M64 9L76 26 68 31 71 38 54 48C58 36 62 22 64 9Z') + btn(43, [60, 75, 90], 2) + btn(64, [60, 75, 90], 2) + ln('M27 84l10 2.4M72 84l-5 1.4', 1.4, 0.4) + arm, 'wool'],
+    capa: ['M50 4C37 5 31 11 31 20 26 21 21 23 18 26 11 38 7 62 5 88L18 92C20 76 23 64 26 54 26 76 24 96 22 112 40 117 60 117 78 112 76 96 74 76 74 54 77 64 80 76 82 92L95 88C93 62 89 38 82 26 79 23 74 21 69 20 69 11 63 5 50 4Z', dark('M50 9C41 10 37 15 38 22 42 30 58 30 62 22 63 15 59 10 50 9Z', 0.4) + ln('M31 20C36 36 64 36 69 20M50 30V115M53.5 31V115', 0.9) + btn(51.8, [40, 56, 72, 88, 104], 1.4) + ln('M28 82l13-2v4l-13 2ZM72 82l-10-2v4l10 2Z', 0.9) + ln('M43 31v9M57 31v7', 1.1, 0.45) + arm, 'silk'],
+    tenis: ['M9 78C9 66 10 56 12 47 18 52 28 52 35 45 43 56 55 63 68 67 82 70 91 75 92 84V90H9Z', ln('M12 47C18 52 28 52 35 45M10 62C15 60 20 60 24 62L22 86M66 67C62 74 63 82 66 87', 0.9) + '<path d="M36 74C44 72 52 74 58 79" stroke="#c4124f" stroke-width="3.4" fill="none" stroke-linecap="round" opacity=".85"/><path d="M34 55l10-5M40 61l10-5M47 66l10-5" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>' + ln('M34 55l10-5M40 61l10-5M47 66l10-5', 0.5) + '<path d="M6 85Q50 89 94 85C96 93 93 96 88 96H12C7 96 5 92 6 85Z" fill="#fffaf6" stroke="#000" stroke-opacity=".3" stroke-width=".8"/>' + ln('M8 91H93', 0.6)],
+    sapato: ['M8 88C7 72 8 62 11 53 18 57 27 56 34 51 42 60 52 65 66 68 82 71 92 77 93 88Z', ln('M11 53C18 57 27 56 34 51M56 65C49 70 46 78 48 87M56 65C66 74 80 76 90 80', 0.9) + flap('M38 57L50 63C46 68 43 74 43 80L31 76C31 69 34 62 38 57Z') + dark('M7 87H94V91Q60 92 34 91V97H8Z', 0.72) + '<path d="M66 71C74 73 82 75 87 79" stroke="#fff" stroke-opacity=".35" stroke-width="2" fill="none" stroke-linecap="round"/>', 'silk'],
+    bota: ['M27 8H60C61 28 59 44 61 56 64 66 72 69 82 73 91 77 94 86 94 98H27C25 70 28 40 27 8Z', dark('M27.3 8H60L59.6 13H27.4Z', 0.25) + dark('M38 24H52C52 40 51 52 49 62H41C38 52 38 38 38 24Z', 0.32) + ln('M40.5 26v32M43.5 26v35M46.5 26v35M49.5 26v32', 0.6, 0.4) + ln('M61 56C54 62 52 72 54 97', 0.9) + '<path d="M68 72C76 74 84 78 88 85" stroke="#fff" stroke-opacity=".28" stroke-width="2.4" fill="none" stroke-linecap="round"/>' + dark('M25 97H95V102H50L48 108H26Z', 0.75), 'silk'],
+    sandalia: ['M11 57C22 53 33 62 44 75 54 86 70 90 91 90 96 92 94 97 87 97H67C51 97 42 90 34 80 28 72 23 68 17 68L19 98H14Z', '<path d="M13 58C10 46 12 37 18 31M18 31C30 27 38 33 36 42 34 51 27 55 13 58M56 85C57 70 72 64 84 89M68 88C68 76 78 72 88 89" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>' + ln('M12 58C23 55 33 64 44 77 54 88 70 91.5 92 92', 0.9) + '<circle cx="34" cy="35" r="2.2" fill="none" stroke="#e9b36a" stroke-width="1.2"/>', 'silk'],
+    bolsa: ['M17 50C32 47 68 47 83 50L92 101C92 107 88 109 83 109 62 111 38 111 17 109 12 109 8 107 8 101Z', '<path d="M31 52V36C31 8 69 8 69 36V52" fill="none" stroke="currentColor" stroke-width="4.4"/>' + ln('M31 52V36C31 8 69 8 69 36V52', 0.8, 0.3) + flap('M17 50C32 47 68 47 83 50L87 72C70 84 58 86 50 86 42 86 30 84 13 72Z') + ln('M15.6 71C32 82 42 83.6 50 83.6 58 83.6 68 82 84.4 71', 0.6, 0.35) + '<rect x="45" y="79" width="10" height="11" rx="2" fill="#e9b36a" stroke="#000" stroke-opacity=".4" stroke-width=".7"/><path d="M50 82v4" stroke="#75492f" stroke-width="1.4" stroke-linecap="round"/><circle cx="31" cy="54" r="2" fill="#e9b36a"/><circle cx="69" cy="54" r="2" fill="#e9b36a"/>', 'silk'],
+    cachecol: ['M24 20q26-14 52 0 6 14-6 22l4 66H56l-4-60-14-4-8 46H14l10-56q-8-6 0-14Z', ln('M24 34q26 14 46 8M27 25q24-9 46 1') + ln('M16 82h16M57 98h17M56 90h17', 2, 0.25), 'knit'],
   };
   function garment(kind, hex, print) {
-    const [d, x] = S[kind] || S.camiseta;
-    const dots = print ? [[36, 40], [56, 46], [44, 60], [62, 66], [36, 78], [54, 84], [46, 98]].map(([a, b]) => `<circle cx="${a}" cy="${b}" r="4" fill="#fff" opacity=".75"/>`).join('') : '';
-    return `<svg viewBox="0 0 100 120" aria-hidden="true" style="color:${hex}"><path d="${d}" fill="#000" opacity=".13" transform="translate(2 3)"/><path d="${d}" fill="currentColor" stroke="#0003" stroke-linejoin="round"/>${dots}${x}</svg>`;
+    const [d, x, fab] = S[kind] || S.camiseta;
+    const lay = (id) => `<path d="${d}" fill="url(#a-${id})"/>`;
+    return `<svg viewBox="0 0 100 120" aria-hidden="true" style="color:${hex}"><path d="${d}" fill="currentColor" stroke="#2b0a19" stroke-opacity=".32" stroke-width=".9" stroke-linejoin="round"/>${print ? lay('print') : ''}${fab ? lay(fab) : ''}${lay('vol')}${lay('top')}${x}</svg>`;
   }
+  // Cabide de ombros (partes de cima) ou de presilhas (calças e saias).
+  const hanger = (clips) => `<svg viewBox="0 0 100 44" aria-hidden="true" class="hanger"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M50 26V19C50 15 57 14 57 8.5 57 1 44 .5 43.5 8" stroke="#8d6070" stroke-width="2.4"/>${clips
+    ? '<path d="M27 32H73" stroke="#5e1233" stroke-width="3.4"/><path d="M50 26v6" stroke="#8d6070" stroke-width="2.4"/><path d="M32 32v9M68 32v9" stroke="#8d6070" stroke-width="5" stroke-linecap="butt"/>'
+    : '<path d="M20 40C30 34 42 27 50 26 58 27 70 34 80 40" stroke="#5e1233" stroke-width="4"/><path d="M22 39C32 33 43 26.6 50 25.4" stroke="#fff" stroke-opacity=".25"/>'}</g></svg>`;
+
   const cloud = '<path d="M8 24q-6 0-6-5t6-5q1-7 8-7 6 0 8 6 6 0 6 6t-6 5Z" fill="light-dark(#a98896,#d3a5b6)"/>';
   const sun = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#f2a91d"/>`;
   const W = {
@@ -41,5 +70,5 @@
     rain: cloud + '<path d="M10 27l-1 4M17 27l-1 4M24 27l-1 4" stroke="#2f7fd6" stroke-width="2.5" stroke-linecap="round"/>',
     none: '<circle cx="16" cy="16" r="11" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 4"/>',
   };
-  window.Art = { garment, weather: (k) => `<svg viewBox="0 0 32 32" aria-hidden="true">${W[k] || W.none}</svg>` };
+  window.Art = { garment, hanger, weather: (k) => `<svg viewBox="0 0 32 32" aria-hidden="true">${W[k] || W.none}</svg>` };
 })();
