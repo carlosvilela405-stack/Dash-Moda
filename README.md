@@ -4,9 +4,19 @@ Painel que guarda as fotos das suas roupas, monta looks para 7 dias conforme a p
 
 ## Usar
 
-Abra `index.html` no navegador. Não há instalação nem servidor. Para publicar, qualquer hospedagem de arquivos estáticos serve (por exemplo, GitHub Pages).
+Abra `index.html` no navegador. Não há instalação nem servidor.
 
-O primeiro acesso traz roupas, agenda e clima de exemplo. "Começar com as minhas" apaga os exemplos.
+## Publicar no GitHub Pages
+
+1. Em conta gratuita, o repositório precisa ser público: Settings > General > Danger Zone > Change repository visibility.
+2. Em Settings > Pages, em Source, escolha "Deploy from a branch".
+3. Escolha a branch com o app, a pasta `/ (root)` e salve.
+
+O site sai em `https://carlosvilela405-stack.github.io/Dash-Moda/` e se atualiza a cada envio para essa branch. Ele é público, mas cada pessoa vê só as roupas salvas no próprio navegador.
+
+## Primeiro acesso
+
+O app abre com roupas, agenda e clima de exemplo. "Começar com as minhas" apaga os exemplos.
 
 ## Onde ficam os dados
 
